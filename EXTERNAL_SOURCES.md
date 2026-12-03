@@ -18,6 +18,7 @@ on that date; the other rows are taken over from the build files and still have 
 | Source | Version | Licence | Scope | Verified |
 |---|---|---|---|---|
 | Apache Pekko (actor-typed, stream, persistence-typed, serialization-jackson, discovery, slf4j) | 1.2.1 | Apache-2.0 | compile | open |
+| com.fasterxml.jackson (core, databind, dataformat-cbor, dataformat-toml, datatype-jdk8, datatype-jsr310, module-parameter-names, module-scala; annotations 2.21) | 2.21.9 (2026-11-24) | Apache-2.0 | compile (through pekko-serialization-jackson and flyway-core, pinned in `build.sbt`) | 2026-12-03 (POM) |
 | Apache Pekko HTTP (http, http-xml) | 1.2.0 | Apache-2.0 | compile | open |
 | Apache Pekko Connectors MQTT (mqtt) | 1.1.0 | Apache-2.0 | compile | open |
 | com.github.pjfanning:pekko-http-circe | 3.1.0 | Apache-2.0 | compile | open |
