@@ -19,10 +19,10 @@ lazy val grpcVersion              = "1.75.0"
 // the protobuf-java that grpc-protobuf (grpcVersion) depends on; raise both together
 lazy val protobufVersion          = "3.25.8"
 // Jackson comes in through pekko-serialization-jackson (2.19.2); raised for the security scan
-// (platform#182). Since 2.20 jackson-annotations is versioned without a patch number.
+// (platform#182), 2.21.9 for CVE-2026-110879. Since 2.20 jackson-annotations is versioned without a patch number.
 // On the next Pekko / pekko-grpc upgrade: compare with what they bring, and raise or remove the
 // gRPC, protobuf and Jackson pins and dependencyOverrides below.
-lazy val jacksonVersion           = "2.21.7"
+lazy val jacksonVersion           = "2.21.9"
 lazy val jacksonAnnotationsVersion = "2.21"
 
 lazy val scalaxbSettings = Seq(

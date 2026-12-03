@@ -8,6 +8,12 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Security
+- **Jackson 2.21.9** (from 2.21.7, published 2026-11-24): fixes CVE-2026-110879 in jackson-databind (fixed since
+  2.21.8). Raised together: jackson-core, -databind, -dataformat-cbor, -dataformat-toml, -datatype-jdk8,
+  -datatype-jsr310, -module-parameter-names, -module-scala; jackson-annotations stays 2.21. Jackson comes in through
+  pekko-serialization-jackson and flyway-core; the pins in `build.sbt` keep every module on one version.
+
 ## [1.6.1] – 2026-11-28
 
 ### Fixed
