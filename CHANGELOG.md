@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.6.2] – 2026-12-03
+
 ### Security
 - **Jackson 2.21.9** (published 2026-11-24; from 2.21.7): fixes CVE-2026-110879 in jackson-databind (fixed since
   2.21.8). Raised together: jackson-core, -databind, -dataformat-cbor, -dataformat-toml, -datatype-jdk8,
