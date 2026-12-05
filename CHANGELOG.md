@@ -8,6 +8,15 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **Code quality, December review** (tracking eda-xp 261205-mm1-1, -2, -3, -4, -5, -6, -7, -8, -10; no change to MQTT
+  payloads, XML output, Ponton calls or the database schema): the CMRequest builders 01p20/01p21/01p30 share their
+  field values; `EcTypeEnum` holds the EDA ECType code for both ECMPList builders; the mail fetch closes store and
+  inbox with `Using.resource`; `Db` is a `Pool` whose package-private constructor is the test seam, instead of a
+  test-only parameter; the bundled `application.conf` no longer repeats the Slick pool of `reference.conf` (the
+  resolved settings are unchanged). Tests: no fixed 300 ms window for "nothing sent", one sending-day matcher,
+  mailbox clean-up in `finally`, no assertions on message wording.
+
 ## [1.6.2] – 2026-12-03
 
 ### Security

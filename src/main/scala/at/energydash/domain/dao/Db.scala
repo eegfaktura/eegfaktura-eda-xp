@@ -10,20 +10,23 @@ import slick.jdbc.PostgresProfile
 
 import scala.concurrent.Future
 
-object Db {
+/** The one connection pool of the JVM (XP-CQ-12), from the Slick settings at `path`. */
+object Db extends Pool("slick.pgsql.local")
+
+/** A connection pool that opens on first use and is closed by [[close]]; only [[Db]] (and its spec) creates one. */
+class Pool private[dao] (path: String) {
   @volatile private var created = false
 
-  /** The one connection pool of the JVM (XP-CQ-12); it opens on first use and is closed by [[close]]. */
   lazy val config: DatabaseConfig[PostgresProfile] = {
     created = true
-    DatabaseConfig.forConfig[PostgresProfile]("slick.pgsql.local")
+    DatabaseConfig.forConfig[PostgresProfile](path)
   }
 
   /** Closes the pool if it was ever used; a process that never used it does not open one to close it. */
   def close(): Unit = if (created) config.db.close()
 
-  /** Closes the pool (or runs `close`) when `system` shuts down, after the services have stopped. */
-  def closeOnShutdown(system: ActorSystem[_], close: () => Unit = () => Db.close()): Unit =
+  /** Closes the pool when `system` shuts down, after the services have stopped. */
+  def closeOnShutdown(system: ActorSystem[_]): Unit =
     CoordinatedShutdown(system).addTask(CoordinatedShutdown.PhaseBeforeActorSystemTerminate, "close-database-pool") { () =>
       Future { close(); Done }(system.executionContext)
     }

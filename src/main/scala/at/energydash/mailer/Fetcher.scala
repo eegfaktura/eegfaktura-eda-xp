@@ -14,7 +14,8 @@ import java.util.{Calendar, GregorianCalendar, TimeZone}
 import javax.mail._
 import javax.mail.internet.{MimeBodyPart, MimeMultipart}
 import javax.mail.search._
-import scala.util.{Failure, Success, Try}
+import scala.util.Using.Releasable
+import scala.util.{Failure, Success, Try, Using}
 
 class Fetcher {
 
@@ -61,11 +62,10 @@ class Fetcher {
   }
 
   def fetch(searchTerm: String, distributeMessage: MailContent => Unit)(implicit ctx: FetcherContext): Unit = {
-    val store = getStore(ctx.session)
-    closing(if (store.isConnected) store.close()) {
+    Using.resource(getStore(ctx.session)) { store =>
       val inbox = store.getFolder("Inbox")
       inbox.open(Folder.READ_WRITE)
-      closing(if (inbox.isOpen) inbox.close(true)) {
+      Using.resource(inbox) { inbox =>
         val messages = inbox.search(createAndTerm(searchTerm))
         logger.info(s"[${ctx.tenant}] Emails found ${messages.length}")
 
@@ -189,18 +189,10 @@ object Fetcher {
 
   def apply() = new Fetcher()
 
-  /**
-   * Runs `body`, then `close`. When `body` failed, a failing `close` does not replace its exception (that one is
-   * logged by the caller); it is attached as suppressed.
-   */
-  def closing[T](close: => Unit)(body: => T): T = {
-    var failed: Throwable = null
-    try body
-    catch { case e: Throwable => failed = e; throw e }
-    finally
-      try close
-      catch { case c: Exception if failed != null => failed.addSuppressed(c) }
-  }
+  // for Using.resource in fetch: close only what is still open. When the fetch failed, a failing close is
+  // attached to the fetch's exception as suppressed (Using's rule), so the caller logs the fetch failure.
+  private[mailer] implicit val storeReleasable: Releasable[Store] = store => if (store.isConnected) store.close()
+  private[mailer] implicit val folderReleasable: Releasable[Folder] = folder => if (folder.isOpen) folder.close(true)
 
   private val MessageIdShape = "[A-Za-z0-9._:-]{1,128}".r
 

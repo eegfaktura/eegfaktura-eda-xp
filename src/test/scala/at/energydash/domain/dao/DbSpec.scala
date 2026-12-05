@@ -1,29 +1,37 @@
 package at.energydash.domain.dao
 
+import at.energydash.testsupport.TestDb
 import org.apache.pekko.actor.typed.ActorSystem
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
+import slick.jdbc.PostgresProfile.api._
 
-import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.Await
 import scala.concurrent.duration._
 
 /** XP-CQ-12: the one pool of the JVM, closed when the application's actor system shuts down. */
 class DbSpec extends AnyWordSpec with Matchers {
-  "Db" should {
-    "hand out the same pool on every use" in {
-      Db.config should be theSameInstanceAs Db.config
+  "Pool" should {
+    "not open a pool just to close it" in {
+      noException should be thrownBy new Pool("no.such.settings").close() // opening it would fail
     }
     "close the pool when the actor system shuts down" in {
-      val closed = new AtomicBoolean(false)
-      // a stand-in for the close: the real pool is shared by every spec of the test JVM
+      TestDb.start()
+      // a pool of its own with the settings of Db: the one of Db is shared by every spec of the test JVM
+      val pool = new Pool("slick.pgsql.local")
       val system = ActorSystem(Behaviors.empty[Unit], "db-close-on-shutdown")
-      Db.closeOnShutdown(system, () => closed.set(true))
-      closed.get shouldBe false
-      system.terminate()
-      Await.ready(system.whenTerminated, 10.seconds)
-      closed.get shouldBe true
+      try {
+        def select = Await.result(pool.config.db.run(sql"select 1".as[Int].head), 10.seconds)
+        select shouldBe 1
+        pool.closeOnShutdown(system)
+        system.terminate()
+        Await.ready(system.whenTerminated, 10.seconds)
+        an[Exception] should be thrownBy select
+      } finally {
+        system.terminate()
+        pool.close()
+      }
     }
   }
 }

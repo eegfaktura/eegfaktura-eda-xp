@@ -25,7 +25,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
   val emailRepo = new SlickEmailOutboxRepository(Db.config)
   val rand = new scala.util.Random
 
-  def perpareEmail(tenant: String, xmlfile: String, subject: String): Unit = {
+  def perpareEmail(xmlfile: String, subject: String): Unit = {
     val session = ConfiguredMailer.createSession(tenantConfig)
 
     // prepare Mock - Mailbox
@@ -43,7 +43,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
     Mailbox.get("sepp@email.com").add(mailMsg)
   }
 
-  def perpareErrorEmail(tenant: String): Unit = {
+  def perpareErrorEmail(): Unit = {
     val session = ConfiguredMailer.createSession(tenantConfig)
 
     val mailMsg: Message = new MimeMessage(session)
@@ -109,17 +109,17 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
     }
 
     "handle Email Success Messages" in {
-      val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
-      val replyActor = createTestProbe[MqttCommand]()
+      try {
+        val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
+        val replyActor = createTestProbe[MqttCommand]()
 
-      perpareEmail("myeeg", "TestECMPLIst.xml", "[EC_PODLIST_01.00 MessageId=123456]")
+        perpareEmail("TestECMPLIst.xml", "[EC_PODLIST_01.00 MessageId=123456]")
 
-      mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
-      val notification = replyActor.expectMessageType[MqttPublish]
-      notification.mails.length shouldBe 1
-      notification.mails.head.message.messageCode shouldBe EbMsMessageType.ZP_LIST_RESPONSE
-
-      Mailbox.clearAll()
+        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        val notification = replyActor.expectMessageType[MqttPublish]
+        notification.mails.length shouldBe 1
+        notification.mails.head.message.messageCode shouldBe EbMsMessageType.ZP_LIST_RESPONSE
+      } finally Mailbox.clearAll()
     }
 
     // XP-CQ-20: a failed mailbox connect was dropped without a trace
@@ -136,26 +136,14 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       events.head.getThrowableProxy.getClassName shouldBe classOf[javax.mail.NoSuchProviderException].getName
     }
 
-    // XP-CQ-20 (review): a failing close after a failed fetch must not hide the fetch's exception
-    "keep the fetch failure when closing the mailbox fails as well" in {
-      val original = new IllegalStateException("search failed")
-      val thrown = the[IllegalStateException] thrownBy
-        at.energydash.mailer.Fetcher.closing(throw new javax.mail.MessagingException("close failed"))(throw original)
-      thrown should be theSameInstanceAs original
-      thrown.getSuppressed.toList.map(_.getMessage) shouldBe List("close failed")
-      a[javax.mail.MessagingException] should be thrownBy
-        at.energydash.mailer.Fetcher.closing(throw new javax.mail.MessagingException("close failed"))(())
-    }
-
     // XP-CQ-27: a worker for a changed tenant config must not get the session of the earlier config
     "read the mailbox of the current config after the tenant config changed" in {
-      // a tenant of its own: no earlier test may have created a session for it
       val changed = tenantConfig.copy(tenant = "cq27-changed-config")
       val earlier = spawn(TenantMailActor(changed.copy(user = Some("someone-else")), emailRepo))
       val mailActor = spawn(TenantMailActor(changed, emailRepo))
       val replyActor = createTestProbe[MqttCommand]()
       try {
-        perpareEmail(changed.tenant, "TestECMPLIst.xml", "[EC_PODLIST_01.00 MessageId=123456]")
+        perpareEmail("TestECMPLIst.xml", "[EC_PODLIST_01.00 MessageId=123456]")
 
         mailActor ! FetchEmailCommand(changed.tenant, "", replyActor.ref)
         replyActor.expectMessageType[MqttPublish].mails should have size 1
@@ -166,83 +154,80 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
     }
 
     "handle Error EmailMessages" in {
-      val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
-      val replyActor = createTestProbe[MqttCommand]()
+      try {
+        val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
+        val replyActor = createTestProbe[MqttCommand]()
 
-      perpareErrorEmail("myeeg")
+        perpareErrorEmail()
 
-      mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
 
-      val errMsg = replyActor.expectMessageType[MqttPublish]
-      errMsg.mails.length shouldBe 1
-      errMsg.mails.head.message.messageCode shouldBe EbMsMessageType.ERROR_MESSAGE
-
-      Mailbox.clearAll()
+        val errMsg = replyActor.expectMessageType[MqttPublish]
+        errMsg.mails.length shouldBe 1
+        errMsg.mails.head.message.messageCode shouldBe EbMsMessageType.ERROR_MESSAGE
+      } finally Mailbox.clearAll()
     }
 
     "handle ERROR XML from EDA" in {
-      val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
-      val replyActor = createTestProbe[MqttCommand]()
+      try {
+        val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
+        val replyActor = createTestProbe[MqttCommand]()
 
-      perpareEmail("myeeg", "error.xml", "EDA Mail Adapter - Fehler")
+        perpareEmail("error.xml", "EDA Mail Adapter - Fehler")
 
-      mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
-      val mqttMsg = replyActor.expectMessageType[MqttPublish]
-      mqttMsg.mails.length shouldBe 1
-      mqttMsg.mails.head.message.errorMessage.get.strip() shouldBe "Der Messenger hat eine Fehlermeldung zurueck geliefert. Beschreibung: 'Validation failed.  Reason: 2 XML errors found while validating with (ANFORDERUNG_ECP 01.00/EC_PODLIST_01.00)\n   (Line 2 / Column 1154) cvc-minLength-valid: Value &apos;&apos; with length = &apos;0&apos; is not facet-valid with respect to minLength &apos;1&apos; for type &apos;MeteringPoint&apos;.\n   (Line 2 / Column 1154) cvc-type.3.1.3: The value &apos;&apos; of element &apos;ct:MeteringPoint&apos; is not valid.'"
-
-      Mailbox.clearAll()
+        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        val mqttMsg = replyActor.expectMessageType[MqttPublish]
+        mqttMsg.mails.length shouldBe 1
+        mqttMsg.mails.head.message.errorMessage.get.strip() shouldBe "Der Messenger hat eine Fehlermeldung zurueck geliefert. Beschreibung: 'Validation failed.  Reason: 2 XML errors found while validating with (ANFORDERUNG_ECP 01.00/EC_PODLIST_01.00)\n   (Line 2 / Column 1154) cvc-minLength-valid: Value &apos;&apos; with length = &apos;0&apos; is not facet-valid with respect to minLength &apos;1&apos; for type &apos;MeteringPoint&apos;.\n   (Line 2 / Column 1154) cvc-type.3.1.3: The value &apos;&apos; of element &apos;ct:MeteringPoint&apos; is not valid.'"
+      } finally Mailbox.clearAll()
     }
 
     "response with existing conversation id" in {
+      try {
+        val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
+        val replyActor = createTestProbe[MqttCommand]()
 
-      val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
-      val replyActor = createTestProbe[MqttCommand]()
+        perpareEmail("ANTWORT_PT.xml", "[CR_REQ_PT_03.00 MessageId=123456678]")
 
-      perpareEmail("myeeg", "ANTWORT_PT.xml", "[CR_REQ_PT_03.00 MessageId=123456678]")
+        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
 
-      mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        val mqttMsg = replyActor.expectMessageType[MqttPublish]
 
-      val mqttMsg = replyActor.expectMessageType[MqttPublish]
-
-      mqttMsg.mails.length shouldBe 1
-      mqttMsg.mails.head.message.responseData.get.head.ResponseCode.head shouldBe 70
-
-      Mailbox.clearAll()
+        mqttMsg.mails.length shouldBe 1
+        mqttMsg.mails.head.message.responseData.get.head.ResponseCode.head shouldBe 70
+      } finally Mailbox.clearAll()
     }
 
     "response with not existing conversation id" in {
+      try {
+        val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
+        val replyActor = createTestProbe[MqttCommand]()
 
-      val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
-      val replyActor = createTestProbe[MqttCommand]()
+        perpareEmail("ANTWORT_PT.xml", "[CR_REQ_PT_03.00 MessageId=123456678]")
 
-      perpareEmail("myeeg", "ANTWORT_PT.xml", "[CR_REQ_PT_03.00 MessageId=123456678]")
+        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
 
-      mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        val mqttMsg = replyActor.expectMessageType[MqttPublish]
 
-      val mqttMsg = replyActor.expectMessageType[MqttPublish]
-
-      mqttMsg.mails.head.message.meter shouldBe None
-      mqttMsg.mails.head.message.responseData.get.head.ResponseCode.head shouldBe 70
-
-      Mailbox.clearAll()
+        mqttMsg.mails.head.message.meter shouldBe None
+        mqttMsg.mails.head.message.responseData.get.head.ResponseCode.head shouldBe 70
+      } finally Mailbox.clearAll()
     }
 
     "response with existing conversation id but with all infos" in {
+      try {
+        val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
+        val replyActor = createTestProbe[MqttCommand]()
 
-      val mailActor = spawn(TenantMailActor(tenantConfig, emailRepo))
-      val replyActor = createTestProbe[MqttCommand]()
+        perpareEmail("ZUSTIMMUNG_ECON.xml", "[EC_REQ_ONL_01.00 MessageId=123456678]")
 
-      perpareEmail("myeeg", "ZUSTIMMUNG_ECON.xml", "[EC_REQ_ONL_01.00 MessageId=123456678]")
+        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
 
-      mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
-
-      val mqttMsg = replyActor.expectMessageType[MqttPublish]
-      mqttMsg.mails.head.message.meter shouldBe None
-      mqttMsg.mails.head.message.responseData.get.head.ResponseCode.head shouldBe 175
-      mqttMsg.mails.head.message.responseData.get.head.MeteringPoint shouldBe Some("AT0030000000000000000000000959561")
-
-      Mailbox.clearAll()
+        val mqttMsg = replyActor.expectMessageType[MqttPublish]
+        mqttMsg.mails.head.message.meter shouldBe None
+        mqttMsg.mails.head.message.responseData.get.head.ResponseCode.head shouldBe 175
+        mqttMsg.mails.head.message.responseData.get.head.MeteringPoint shouldBe Some("AT0030000000000000000000000959561")
+      } finally Mailbox.clearAll()
     }
   }
 

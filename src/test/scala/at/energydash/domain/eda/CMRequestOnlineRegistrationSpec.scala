@@ -1,7 +1,7 @@
 package at.energydash.domain.eda
 
-import at.energydash.domain.eda.MessageHelper.getNow
 import at.energydash.domain.enums.{EbMsMessageType, MeterDirectionType}
+import at.energydash.testsupport.SendingDay.beTheSendingDay
 import at.energydash.domain.{EbMsMessage, Meter, XmlParseHandler}
 import io.circe.generic.auto._
 import io.circe.parser.decode
@@ -30,7 +30,7 @@ class CMRequestOnlineRegistrationSpec extends AnyWordSpecLike with Matchers with
       (node \ "ProcessDirectory" \ "MeteringPoint").text shouldBe "AT0030000000000000000000000655856"
       (node \ "ProcessDirectory" \ "CMRequest" \ "ECID").text shouldBe "AT00300000000RC100181000000956509"
       (node \ "ProcessDirectory" \ "CMRequest" \ "EnergyDirection").text shouldBe MeterDirectionType.CONSUMPTION.toString
-      (node \ "ProcessDirectory" \ "ProcessDate").text should (equal(getNow().toString) or equal(getNow(Some(-1L)).toString)) // sending day; the day before if the run crossed midnight
+      (node \ "ProcessDirectory" \ "ProcessDate").text should beTheSendingDay
     }
 
     "build 02.10 XML File" in {
@@ -48,7 +48,7 @@ class CMRequestOnlineRegistrationSpec extends AnyWordSpecLike with Matchers with
       (node \ "ProcessDirectory" \ "MeteringPoint").text shouldBe "AT0030000000000000000000000655856"
       (node \ "ProcessDirectory" \ "CMRequest" \ "ECID").text shouldBe "AT00300000000RC100181000000956509"
       (node \ "ProcessDirectory" \ "CMRequest" \ "EnergyDirection").text shouldBe MeterDirectionType.CONSUMPTION.toString
-      (node \ "ProcessDirectory" \ "ProcessDate").text should (equal(getNow().toString) or equal(getNow(Some(-1L)).toString)) // sending day; the day before if the run crossed midnight
+      (node \ "ProcessDirectory" \ "ProcessDate").text should beTheSendingDay
     }
 
     "build from JsonFile" in {
@@ -194,7 +194,7 @@ class CMRequestOnlineRegistrationSpec extends AnyWordSpecLike with Matchers with
       ecId = Some("AT00300000000RC100130000000952832"))
 
     val node = CMRequestRegistrationOnline(msg).getVersion().get.toXML
-    (node \ "ProcessDirectory" \ "ProcessDate").text should (equal(getNow().toString) or equal(getNow(Some(-1L)).toString)) // sending day; the day before if the run crossed midnight
+    (node \ "ProcessDirectory" \ "ProcessDate").text should beTheSendingDay
     (node \\ "DateFrom").text shouldBe "2027-01-13"
   }
 
