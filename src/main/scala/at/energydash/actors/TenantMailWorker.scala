@@ -48,7 +48,7 @@ class FetchMailTenantWorker(timers: TimerScheduler[EdaCommand],
           context.log.info(s"Activate Tenant Worker")
           Behaviors.receiveMessage[EdaCommand] {
             case Refresh =>
-              mailActor ! FetchEmailCommand(tenant.tenant, "", mqttPublisher)
+              mailActor ! FetchEmailCommand(tenant.tenant, mqttPublisher)
               Behaviors.same
 
             case SendEdaCommand(message, replyTo) =>

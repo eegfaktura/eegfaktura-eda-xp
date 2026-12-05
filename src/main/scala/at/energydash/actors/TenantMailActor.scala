@@ -48,7 +48,7 @@ class TenantMailActor(tenantConfig: TenantConfig, mailRepo: SlickEmailOutboxRepo
       Behaviors.withMdc(Map(LogFields.TenantId -> tenant)) {
         Behaviors.receiveMessage {
           case req: FetchEmailCommand =>
-            req.fetchEmail(req.subject, distributeMail(req))
+            req.fetchEmail(distributeMail(req))
             Behaviors.same
           case req: SendEmailCommand =>
             context.log.info(s"Send Mail: ${req.email.data.messageCode}, conversation ${req.email.data.conversationId}")
@@ -70,11 +70,11 @@ class TenantMailActor(tenantConfig: TenantConfig, mailRepo: SlickEmailOutboxRepo
 object TenantMailActor {
   private val fetchLogger: Logger = LoggerFactory.getLogger(classOf[TenantMailActor])
 
-  case class FetchEmailCommand(tenant: String, subject: String, replyTo: ActorRef[MqttCommand]) extends EmailCommand {
-    def fetchEmail(searchTerm: String, distributeMessage: MailContent => Unit)(implicit ex: ExecutionContext, ctx: FetcherContext): Unit = {
+  case class FetchEmailCommand(tenant: String, replyTo: ActorRef[MqttCommand]) extends EmailCommand {
+    def fetchEmail(distributeMessage: MailContent => Unit)(implicit ex: ExecutionContext, ctx: FetcherContext): Unit = {
       // a failed connect, login or search must be seen, or a MAIL tenant silently stops receiving (XP-CQ-20)
       Try(
-        Fetcher().fetch(searchTerm, distributeMessage)
+        Fetcher().fetch(distributeMessage)
       ).failed.foreach(e => fetchLogger.error(s"Fetching mails failed: ${LogText.exceptionText(e.getClass.getName, e.getMessage)}", e))
     }
   }
