@@ -5,7 +5,6 @@ import at.energydash.domain.eda.MessageHelper.buildCalendarDate
 import at.energydash.domain.enums.EbMsMessageType
 import at.energydash.domain.{EbMsMessage, ResponseData}
 import cmrevoke._
-//import cmrevoke.v01p00.MessageCode
 import commontypes.v01p20._
 import ponton.`package`.{Cmrevokev01p00_MessageCodeFormat, Cmrevokev01p00_SchemaVersionFormat, Commontypesv01p20_AddressTypeFormat, Commontypesv01p20_DocumentModeFormat, __BooleanXMLFormat}
 import scalaxb.Helper

@@ -34,7 +34,7 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
 
   implicit val timeout: Timeout = Timeout(3.seconds)
   implicit val ec: ExecutionContextExecutor = system.executionContext
-  var logger: Logger = LoggerFactory.getLogger(this.getClass)
+  val logger: Logger = LoggerFactory.getLogger(this.getClass)
 
   private case class MqttException(errorMsg: MqttMessage, s: String = "", cause: Option[Throwable] = None) extends RuntimeException(s) {
     cause.foreach(initCause)

@@ -22,10 +22,6 @@ case class PassEdaCommand(tenant: String, message: EbMsMessage, replyTo: ActorRe
                           createdAt: Long = System.nanoTime()) extends EdaCommand
 
 case class SendEdaCommand(message: EbMsMessage, replyTo: ActorRef[EdaCommand]) extends EdaCommand
-//case class TestSendEdaCommand(message: EbMsMessage) extends EdaCommand
 
 case class SendEdaResponse(email: EbMsMessage) extends EdaCommand
-
-//case class SendErrorResponse(tenant: String, message: String, step: String = "") extends EdaCommand
-
 

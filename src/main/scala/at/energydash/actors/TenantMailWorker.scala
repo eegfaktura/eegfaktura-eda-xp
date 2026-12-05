@@ -30,7 +30,7 @@ class FetchMailTenantWorker(timers: TimerScheduler[EdaCommand],
   implicit def asFiniteDuration(d: java.time.Duration): FiniteDuration =
     scala.concurrent.duration.Duration.fromNanos(d.toNanos)
 
-  var logger: Logger = LoggerFactory.getLogger(classOf[FetchMailTenantWorker])
+  val logger: Logger = LoggerFactory.getLogger(classOf[FetchMailTenantWorker])
 
   val rand = new scala.util.Random
   val interval: FiniteDuration = Config.interval(tenant.domain.getOrElse(""))
@@ -53,8 +53,7 @@ class FetchMailTenantWorker(timers: TimerScheduler[EdaCommand],
 
             case SendEdaCommand(message, replyTo) =>
               prepareEmail(message) match {
-                case Some(email) => /*m match {*/
-                  //                case Success(email) =>
+                case Some(email) =>
                   context.log.debug(s"Forward mail to Mail Actor: conversation ${email.data.conversationId}")
                   context.log.debug(s"Mail Attachment: ${email.attachment.length} bytes")
 
@@ -65,9 +64,6 @@ class FetchMailTenantWorker(timers: TimerScheduler[EdaCommand],
                     case _ =>
                       replyTo ! SendResponseError(tenant.tenant, message.receiver, s"Domain missing for sending mail. ${tenant.tenant}", "Send Mail")
                   }
-                //                case Failure(exception) =>
-                //                  replyTo ! SendResponseError(tenant.tenant, message.receiver, s"Error sending EDA message. ${exception}", "Send Mail")
-                //              }
                 case None =>
                   replyTo ! SendResponseError(tenant.tenant, message.receiver, s"No XML mapping or wrong mapping for message type ${message.messageCode}", "Send Mail")
               }
@@ -108,7 +104,6 @@ class FetchMailTenantWorker(timers: TimerScheduler[EdaCommand],
       },
       attachment => {
         val subject = buildHeader(data)
-//        val to = data.receiver.toUpperCase()
         val to = determineReceiver(data)
         val tenant = data.sender.toUpperCase()
 
@@ -126,7 +121,6 @@ object FetchMailTenantWorker {
   private case object Refresh extends EdaCommand
 
   case object GracefulShutdown extends EdaCommand
-  //  case class EmitSendEmailCommand(email: EmailModel, replyTo: ActorRef[EmailCommand]) extends EdaCommand
 
   def apply(tenantConfig: TenantConfig,
             mqttPublisher: ActorRef[MqttCommand],

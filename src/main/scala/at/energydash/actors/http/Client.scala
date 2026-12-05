@@ -18,7 +18,6 @@ trait AkkaHttpHandler extends AkkaHttpClients {
 }
 
 trait AkkaHttpClients extends HttpClientsAsync { this: AkkaHttpHandler =>
-//  val http: HttpExt
   implicit def actorSystem: ActorSystem[_]
   implicit def ec: ExecutionContext
 
@@ -33,7 +32,6 @@ trait AkkaHttpClients extends HttpClientsAsync { this: AkkaHttpHandler =>
       logger.debug(s"SOAP request to KEP: ${in.length} characters")
       val r = HttpRequest(
         method = HttpMethods.POST,
-//        uri = Uri("http://10.10.10.51:6060/ponton/eda/webservice/outbound"),
         uri = kepServerUrl,
         entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, in),
         headers = headers.filter(h => h._1 != "Content-Type").map(h => RawHeader(h._1, h._2)).toSeq

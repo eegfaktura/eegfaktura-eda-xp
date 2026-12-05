@@ -18,11 +18,7 @@ class CPRequestZPListXMLMessageSpec extends AnyWordSpecLike with Matchers with E
       "build XML File" in {
 
         val scope: NamespaceBinding = scalaxb.toScope(
-          //    Some("cp") -> "http://www.ebutilities.at/schemata/customerprocesses/ecmplist/01p10",
-          //    Some("cp1") -> "http://www.ebutilities.at/schemata/customerprocesses/cprequest/01p12",
-          //    Some("ct") -> "http://www.ebutilities.at/schemata/customerprocesses/common/types/01p20",
           Some("oe1") -> "http://www.ebutilities.at/datenplattform/0700",
-          //    Some("oe") -> "http://xp.ponton.de/eda/v320",
           Some("tns") -> "http://xp.ponton.de/eda/v320",
           Some("xs") -> "http://www.w3.org/2001/XMLSchema",
           Some("xsi") -> "http://www.w3.org/2001/XMLSchema-instance")

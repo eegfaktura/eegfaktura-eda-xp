@@ -17,7 +17,7 @@ import scala.util.{Failure, Success, Try}
 class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
 
   import TenantProvider._
-  var logger: Logger = LoggerFactory.getLogger(classOf[TenantProvider])
+  val logger: Logger = LoggerFactory.getLogger(classOf[TenantProvider])
 
   def start: Behavior[EdaCommand] = Behaviors.withStash[EdaCommand](StashCapacity) { buffer => Behaviors.withTimers[EdaCommand] { timers => Behaviors.setup[EdaCommand] { context => {
 
@@ -60,31 +60,6 @@ class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
       }
 
     // Async initialization: Load tenants without blocking
-//    def initializeTenants(): Future[Try[Map[String, ActorRef[EdaCommand]]]] = {
-//      tenantConfigRepository.allActivated(Config.superviseType)
-//        .map { kepTenants =>
-//          Try {
-//            kepTenants.map(t => t.cType.toUpperCase match {
-//              case "KEP" => Some(t.tenant.toUpperCase() -> pontonMessager)
-//              case "MAIL" =>
-//                val mailWorker = context.spawn(
-//                  Behaviors.supervise(FetchMailTenantWorker(t, mqttPublisher, mailRepo))
-//                    .onFailure[Exception](SupervisorStrategy.restart),
-//                  s"worker-${t.tenant}"
-//                )
-//                Some(t.tenant.toUpperCase() -> mailWorker)
-//              case _ =>
-//                logger.warn(s"Tenant ${t.tenant} has no type definition.")
-//                None
-//            }).filter(_.isDefined).map(_.get).toMap
-//          }
-//        }
-//        .recover { case e =>
-//          logger.error(s"Failed to load tenant configuration: ${e.getMessage}", e)
-//          Failure(e)
-//        }
-//    }
-
     def initializeTenants(): Future[Try[Seq[TenantConfig]]] = {
       tenantConfigRepository.allActivated(Config.superviseType)
         .map(Success(_))

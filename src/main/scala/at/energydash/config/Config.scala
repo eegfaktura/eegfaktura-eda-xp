@@ -13,7 +13,6 @@ object Config {
 
   case class ServerConfig(host: String, port: Int)
 
-//  lazy val config = ConfigFactory.load("application-test.conf")
   lazy val config = ConfigFactory.load()
   config.checkValid(ConfigFactory.defaultReference)
 

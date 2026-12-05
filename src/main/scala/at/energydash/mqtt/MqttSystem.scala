@@ -95,7 +95,6 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
         context.setLoggerName(MqttSystem.getClass)
         context.log.info(s"starting MQTT client...")
 
-//        val act = context.messageAdapter[EdaEvent](ev => EdaEventReceived(ev, None))
 
         val src = mqttStreamSource(baseTopic, connectionSettings(cfg))(context.log)
         val ((mqttStream, subscribed), sinkResult) = src.run()
