@@ -13,8 +13,8 @@ import scala.concurrent.Future
 /** The one connection pool of the JVM (XP-CQ-12), from the Slick settings at `path`. */
 object Db extends Pool("slick.pgsql.local")
 
-/** A connection pool that opens on first use and is closed by [[close]]. */
-class Pool(path: String) {
+/** A connection pool that opens on first use and is closed by [[close]]; only [[Db]] (and its spec) creates one. */
+class Pool private[dao] (path: String) {
   @volatile private var created = false
 
   lazy val config: DatabaseConfig[PostgresProfile] = {

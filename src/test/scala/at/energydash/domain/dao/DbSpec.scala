@@ -20,13 +20,18 @@ class DbSpec extends AnyWordSpec with Matchers {
       TestDb.start()
       // a pool of its own with the settings of Db: the one of Db is shared by every spec of the test JVM
       val pool = new Pool("slick.pgsql.local")
-      def select = Await.result(pool.config.db.run(sql"select 1".as[Int].head), 10.seconds)
-      select shouldBe 1
       val system = ActorSystem(Behaviors.empty[Unit], "db-close-on-shutdown")
-      pool.closeOnShutdown(system)
-      system.terminate()
-      Await.ready(system.whenTerminated, 10.seconds)
-      an[Exception] should be thrownBy select
+      try {
+        def select = Await.result(pool.config.db.run(sql"select 1".as[Int].head), 10.seconds)
+        select shouldBe 1
+        pool.closeOnShutdown(system)
+        system.terminate()
+        Await.ready(system.whenTerminated, 10.seconds)
+        an[Exception] should be thrownBy select
+      } finally {
+        system.terminate()
+        pool.close()
+      }
     }
   }
 }
