@@ -1,6 +1,6 @@
 package at.energydash.config
 
-import com.typesafe.config.{ConfigFactory, Config => AkkaConfig}
+import com.typesafe.config.{ConfigFactory, Config => TypesafeConfig}
 
 import java.time.Duration
 
@@ -18,9 +18,9 @@ object Config {
   config.checkValid(ConfigFactory.defaultReference)
 
   lazy val emailPersistInbox = config.getString("epmsmail.mail.inbox")
-  lazy val adminSrvConfig: AkkaConfig = config.getConfig("epmsmail.admin")
+  lazy val adminSrvConfig: TypesafeConfig = config.getConfig("epmsmail.admin")
   lazy val adminMailFrom: String = config.getString("epmsmail.admin.from")
-  lazy val grpcSrvConfig: AkkaConfig = config.getConfig("app.grpc")
+  lazy val grpcSrvConfig: TypesafeConfig = config.getConfig("app.grpc")
   lazy val testReceiver: String = config.getString("epmsmail.mail.test.receiver")
   lazy val testEnabled: Boolean = config.getBoolean("epmsmail.mail.test.enable")
   lazy val interval: String => Duration = (domain: String) => config.getDuration(s"epmsmail.mail.${domain}.interval")
@@ -42,7 +42,7 @@ object Config {
     case other => throw new IllegalStateException(s"app.interface.mode must be PROD or SIMU, got '$other'")
   }
 
-  def edaKepServer: AkkaConfig = config.getConfig("app.kepserver")
+  def edaKepServer: TypesafeConfig = config.getConfig("app.kepserver")
 
   def superviseType: Option[String] = config.optionalString("app.supervise-type")
 

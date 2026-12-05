@@ -21,7 +21,7 @@ trait OutboundDocument4SOAPBindings {
   lazy val targetNamespace: Option[String] = Some("http://xp.ponton.de/eda/v320")
   lazy val service: OutboundDocument4SOAPBinding = new OutboundDocument4SOAPBinding {}
 
-  def baseAddress = new java.net.URI("http://localhost/outboundDocument")
+  def baseAddress: URI
 
   trait OutboundDocument4SOAPBinding extends ponton.OutboundDocumentPort {
 

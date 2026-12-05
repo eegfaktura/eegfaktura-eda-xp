@@ -2,21 +2,17 @@ package at.energydash.actors
 
 import org.apache.pekko.actor.typed.Behavior
 import org.apache.pekko.actor.typed.scaladsl.{AbstractBehavior, ActorContext, Behaviors}
-import at.energydash.actors.http.AkkaHttpHandler
+import at.energydash.actors.http.PekkoHttpHandler
 import at.energydash.actors.soap.PontonRequest
 import at.energydash.domain.eda.MessageHelper
 
 import scala.util.{Failure, Success}
 
 
-trait PontonWebService {
-  def pontonWebService(ctx: ActorContext[_]): (PontonRequest with AkkaHttpHandler)#OutboundDocument4SOAPBinding = (new PontonRequest(ctx.system) with AkkaHttpHandler).service
-}
-
-class PontonService(context: ActorContext[EdaCommand]) extends AbstractBehavior[EdaCommand](context) { this: PontonWebService =>
+class PontonService(context: ActorContext[EdaCommand]) extends AbstractBehavior[EdaCommand](context) {
 
   import context._
-  private val service: PontonRequest#OutboundDocument4SOAPBinding = pontonWebService(context)
+  private val service = (new PontonRequest(context.system) with PekkoHttpHandler).service
 
   override def onMessage(msg: EdaCommand): Behavior[EdaCommand] = {
     msg match {
@@ -32,5 +28,5 @@ class PontonService(context: ActorContext[EdaCommand]) extends AbstractBehavior[
 
 object PontonService {
   def buildMessageId(sender: String, seqId: Long) = s"MSG${MessageHelper.formatSeqNumber(seqId)}@${sender}"
-  def apply(): Behavior[EdaCommand] = Behaviors.setup(context => new PontonService(context) with PontonWebService)
+  def apply(): Behavior[EdaCommand] = Behaviors.setup(context => new PontonService(context))
 }

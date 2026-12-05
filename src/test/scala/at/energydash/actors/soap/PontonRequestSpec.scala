@@ -3,7 +3,7 @@ package at.energydash.actors.soap
 import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import org.apache.pekko.actor.typed.ActorSystem
 import org.apache.pekko.http.scaladsl.model._
-import at.energydash.actors.http.{AkkaHttpClients, AkkaHttpHandler}
+import at.energydash.actors.http.{PekkoHttpClients, PekkoHttpHandler}
 import at.energydash.domain.enums.{EbMsMessageType, MeterDirectionType}
 import at.energydash.domain.{EbMsMessage, Meter}
 import org.scalamock.scalatest.MockFactory
@@ -18,7 +18,7 @@ class PontonRequestSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike w
 
   import scala.concurrent.ExecutionContext.Implicits.global
 
-  trait MockClientHandler extends AkkaHttpHandler with AkkaHttpClients {
+  trait MockClientHandler extends PekkoHttpHandler with PekkoHttpClients {
     val mock = mockFunction[HttpRequest, Future[HttpResponse]]
 
     override def sendRequest(httpRequest: HttpRequest)(implicit actorSystem: ActorSystem[_]): Future[HttpResponse] =
