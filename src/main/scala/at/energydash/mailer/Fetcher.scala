@@ -191,8 +191,8 @@ object Fetcher {
 
   // for Using.resource in fetch: close only what is still open. When the fetch failed, a failing close is
   // attached to the fetch's exception as suppressed (Using's rule), so the caller logs the fetch failure.
-  private implicit val storeReleasable: Releasable[Store] = store => if (store.isConnected) store.close()
-  private implicit val folderReleasable: Releasable[Folder] = folder => if (folder.isOpen) folder.close(true)
+  private[mailer] implicit val storeReleasable: Releasable[Store] = store => if (store.isConnected) store.close()
+  private[mailer] implicit val folderReleasable: Releasable[Folder] = folder => if (folder.isOpen) folder.close(true)
 
   private val MessageIdShape = "[A-Za-z0-9._:-]{1,128}".r
 
