@@ -117,6 +117,8 @@ lazy val dockerSettings = Seq(
 // Test environment (docs: scripts/dev/test.sh). One forked JVM, suites one after another, fixed zone,
 // the test configuration by resource name (ScalaTestWithActorTestKit loads `application-test` by name),
 // every file a test writes under target/. EDA_XP_EXTRA_TESTS adds a private test directory for one run.
+def freePort: Int = { val s = new java.net.ServerSocket(0); try s.getLocalPort finally s.close() }
+
 lazy val testSettings = Seq(
   Test / fork := true,
   Test / parallelExecution := false,
@@ -126,8 +128,12 @@ lazy val testSettings = Seq(
     "-Dconfig.resource=application-test.conf",
     s"-Djava.io.tmpdir=${(ThisBuild / baseDirectory).value / "target" / "test-tmp"}",
     s"-Deda.test.storage=${(ThisBuild / baseDirectory).value / "target" / "test-storage"}",
-    // embedded PostgreSQL on a free port per run: a server left over by a killed run cannot collide (XP-CQ-37)
-    s"-Deda.test.db.port=${{ val s = new java.net.ServerSocket(0); try s.getLocalPort finally s.close() }}",
+    // embedded PostgreSQL, fake Ponton, HTTP and gRPC server on free ports per run: a server left over by a
+    // killed run cannot collide (XP-CQ-37, 261205-mm2-22). The MQTT broker keeps 18831 (scripts/dev/ci-monitor.sh).
+    s"-Deda.test.db.port=$freePort",
+    s"-Deda.test.ponton.port=$freePort",
+    s"-Deda.test.http.port=$freePort",
+    s"-Deda.test.grpc.port=$freePort",
   ) ++ sys.props.get("eda.golden.update").map(v => s"-Deda.golden.update=$v").toSeq,
   Test / unmanagedSourceDirectories ++= sys.env.get("EDA_XP_EXTRA_TESTS").map(file).toSeq,
   Test / testOptions += Tests.Setup(() => IO.createDirectory((ThisBuild / baseDirectory).value / "target" / "test-tmp")),

@@ -6,6 +6,7 @@ import org.apache.pekko.http.scaladsl.model._
 import at.energydash.actors.http.{PekkoHttpClients, PekkoHttpHandler}
 import at.energydash.domain.enums.{EbMsMessageType, MeterDirectionType}
 import at.energydash.domain.{EbMsMessage, Meter}
+import at.energydash.testsupport.FakePonton
 import org.scalamock.scalatest.MockFactory
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.wordspec.AnyWordSpecLike
@@ -30,7 +31,7 @@ class PontonRequestSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike w
       val testService = (new PontonRequest(testKit.system) with MockClientHandler)
       testService.mock
         .expects ( where {
-          (request: HttpRequest) => request.uri == Uri("http://127.0.0.1:16060/ponton/eda/webservice/outbound")
+          (request: HttpRequest) => request.uri == Uri(s"http://127.0.0.1:${FakePonton.Port}/ponton/eda/webservice/outbound")
         })
         .returning(Future.successful(HttpResponse(status=StatusCodes.OK, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, NodeSeq.Empty.toString()))))
       val edaMessage = EbMsMessage(
