@@ -3,7 +3,7 @@ package at.energydash.mqtt
 import at.energydash.actors.MqttPublisher
 import at.energydash.actors.MqttPublisher.{AggregateNotification, MqttCommand, MqttPublish}
 import at.energydash.actors.http.{BodySizeLimit, PontonRoute}
-import at.energydash.config.Config.MqttConfig
+import at.energydash.config.Config
 import at.energydash.mqtt.MqttProtocol.{MqttCmd, Terminate}
 import io.moquette.broker.Server
 import io.moquette.broker.config.MemoryConfig
@@ -59,7 +59,7 @@ class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
       case AggregateNotification(_, n, replyTo) => replyTo ! MqttPublish(n); Behaviors.same
       case _ => Behaviors.same
     })
-    val mqttSystem = testKit.spawn(MqttSystem(MqttConfig("127.0.0.1", port, "", "", ssl = false, None, None)))
+    val mqttSystem = testKit.spawn(MqttSystem(Config.getMqttConfig().copy(host = "127.0.0.1", port = port, base_name = None)))
     val publisher = testKit.spawn(MqttPublisher(mqttSystem, aggregator))
     val route = new PontonRoute(publisher, maxBodyBytes = BodySizeLimit.maxBytes(system.settings.config))
     val binding = Await.result(Http().newServerAt("127.0.0.1", 0).bind(route.pontonRoutes), 5.seconds)

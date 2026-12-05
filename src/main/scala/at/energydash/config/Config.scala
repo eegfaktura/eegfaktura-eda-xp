@@ -7,9 +7,10 @@ import java.time.Duration
 object Config {
   import scala.jdk.CollectionConverters._
 
-  case class MqttConfig(host: String, port: Int, username: String, password: String, ssl: Boolean, required: Option[Boolean], base_name: Option[String])
-
-  case class MqttMailConfig(url: String, topic: String, qos: Int, consumerId: String)
+  /** The one MQTT broker: the publishing system (`base_name`) and the request stream (`subTopic`, `consumerId`). */
+  case class MqttConfig(host: String, port: Int, base_name: Option[String], subTopic: String, consumerId: String) {
+    def url: String = s"tcp://$host:$port"
+  }
 
   case class ServerConfig(host: String, port: Int)
 
@@ -23,16 +24,10 @@ object Config {
   lazy val testReceiver: String = config.getString("epmsmail.mail.test.receiver")
   lazy val testEnabled: Boolean = config.getBoolean("epmsmail.mail.test.enable")
   lazy val interval: String => Duration = (domain: String) => config.getDuration(s"epmsmail.mail.${domain}.interval")
-  def getMqttMailConfig: MqttMailConfig = MqttMailConfig(
-    s"tcp://${config.getString("epmsmail.mqtt.host")}:${config.getInt("epmsmail.mqtt.port")}",
-    config.getString("epmsmail.mqtt.sub-topic"),
-    config.getInt("epmsmail.mqtt.qos"),
-    config.getString("epmsmail.mqtt.consumer-id")
-  )
 
   def getMqttConfig(): MqttConfig = MqttConfig(
-    config.getString("epmsmail.mqtt.host"), config.getInt("epmsmail.mqtt.port"), "", "", false,
-    None, Some("eda/response"))
+    config.getString("epmsmail.mqtt.host"), config.getInt("epmsmail.mqtt.port"), Some("eda/response"),
+    config.getString("epmsmail.mqtt.sub-topic"), config.getString("epmsmail.mqtt.consumer-id"))
 
   lazy val errorTopic = config.getString("epmsmail.mqtt.topics.errorTopic")
 

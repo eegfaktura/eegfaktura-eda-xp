@@ -24,7 +24,6 @@ import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPOutputStream
-import javax.net.ssl.SSLContext
 import scala.util.Try
 import scala.concurrent.{Future, Promise}
 import scala.concurrent.duration.DurationInt
@@ -226,13 +225,9 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
   }
 
   private def connectionSettings(cfg: MqttConfig): MqttConnectionSettings = {
-    Option(MqttConnectionSettings(
-      s"${if (cfg.ssl) "ssl" else "tcp"}://${cfg.host}:${cfg.port}",
-      s"eda2mqtt-client-messages",
-      new MemoryPersistence()
-    )
+    MqttConnectionSettings(cfg.url, "eda2mqtt-client-messages", new MemoryPersistence())
       .withAutomaticReconnect(true)
-      .withCleanSession(false)).map { v => if (cfg.ssl) v.withSocketFactory(SSLContext.getDefault.getSocketFactory) else v}.get
+      .withCleanSession(false)
   }
 
   private def event2Mqtt(ev: MqttMessageCmd)(implicit _btp: MqttBaseTopicProvider): Option[MqttMessage] = (ev match {
