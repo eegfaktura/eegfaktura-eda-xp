@@ -61,17 +61,12 @@ lazy val scalaxbSettings = Seq(
 )
 
 lazy val dockerSettings = Seq(
-//  Docker / packageName := "eda-xp-connector",
-//  Docker / maintainer := "vfeeg <vfeeg.org>",
-//  Docker / version := dockerVersion,
-
   packageName := "eda-xp-connector",
   maintainer := "vfeeg <vfeeg.org>",
   dockerBaseImage := "eclipse-temurin:17-jre",
   dockerExposedVolumes := Seq("/conf", "/storage/prod"),
   dockerRepository := Some("ghcr.io"),
   dockerUsername := Some("vfeeg-development"),
-//  dockerUpdateLatest := true,
   dockerExposedPorts := Seq(6090, 9093),
   dockerCommands := dockerCommands.value.filterNot {
     case ExecCmd("ENTRYPOINT", _) => true
@@ -158,9 +153,8 @@ lazy val root = (project in file("."))
     // warnings stay non-fatal; the generated scalaxb/gRPC sources under src_managed are silenced
     scalacOptions ++= Seq("-deprecation", "-Wunused:imports,privates,locals", "-Wconf:src=src_managed/.*:s"),
 
-    resolvers += "Typesafe repository" at "https://repo.typesafe.com/typesafe/releases/",
+    // Pekko ist auf Maven Central, kein Lightbend-Resolver noetig; mock-javamail (test) only exists here
     resolvers += "repo.jenkins-ci.org" at "https://repo.jenkins-ci.org/releases",
-    // Pekko ist auf Maven Central, kein Lightbend-Resolver mehr noetig
 
     libraryDependencies ++= Seq(
       "com.github.daddykotex" %% "courier" % courierVersion,
@@ -173,9 +167,7 @@ lazy val root = (project in file("."))
       "org.apache.pekko" %% "pekko-discovery" % pekkoVersion,
       "org.apache.pekko" %% "pekko-slf4j" % pekkoVersion,
       "org.apache.pekko" %% "pekko-connectors-mqtt" % pekkoConnectorsVersion,
-      "com.github.pjfanning" %% "pekko-http-circe" % "3.1.0",
       "jakarta.xml.bind" % "jakarta.xml.bind-api" % "4.0.2",
-//      "org.http4s" %% "http4s-core" % "1.0.0-m38",
 
       "ch.qos.logback" % "logback-classic" % "1.5.6",
       "org.slf4j" % "jcl-over-slf4j" % "2.0.13",
@@ -184,7 +176,6 @@ lazy val root = (project in file("."))
       "org.fusesource.leveldbjni" % "leveldbjni-all" % "1.8",
 
       "org.scala-lang.modules" %% "scala-xml" % scalaXmlVersion,
-//      "org.scala-lang.modules" %% "scala-parser-combinators" % "1.1.2",
 
       "com.google.guava" % "guava" % "33.3.1-jre", // grpc 1.75 brings 33.3.1-android; keep the -jre build
 
