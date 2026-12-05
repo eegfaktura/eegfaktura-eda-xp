@@ -1,14 +1,12 @@
 package at.energydash.domain.xml
 
-import at.energydash.config.Config
 import at.energydash.domain.eda.MessageHelper.{buildCalendarDate, getNow, getProcessDate}
 import at.energydash.domain.enums.{EbMsMessageType, EcDisModelEnum, EcTypeEnum, MeterDirectionType}
 import at.energydash.domain.{EbMsMessage, Meter}
-import ponton.`package`.{Commontypesv01p20_AddressTypeFormat, Commontypesv01p20_DocumentModeFormat, Ecmplistv01p20_SchemaVersionFormat, __BooleanXMLFormat}
+import ponton.`package`.{Commontypesv01p20_DocumentModeFormat, Ecmplistv01p20_SchemaVersionFormat, __BooleanXMLFormat}
 import org.slf4j.{Logger, LoggerFactory}
 import scalaxb.Helper
 
-import java.util.Date
 
 // ECMPList Schema 01p20 (gültig ab 2026-10, "Erweiterung ECType"): ECType wird
 // optional + neue Werte SC/PP; zusätzlich werden mehrere MPTimeData-Felder
@@ -77,18 +75,11 @@ object ECMPListV0120Document {
    */
   def forPartitionChange(message: EbMsMessage): ecmplist.v01p20.ECMPList = ecmplist.v01p20.ECMPList(
     MarketParticipantDirectory = ecmplist.v01p20.MarketParticipantDirectory(
-      RoutingHeader = commontypes.v01p20.RoutingHeader(
-        commontypes.v01p20.RoutingAddress(message.sender, Map(("@AddressType", scalaxb.DataRecord[commontypes.v01p20.AddressType](commontypes.v01p20.ECNumber)))),
-        commontypes.v01p20.RoutingAddress(message.receiver, Map(("@AddressType", scalaxb.DataRecord[commontypes.v01p20.AddressType](commontypes.v01p20.ECNumber)))),
-        at.energydash.domain.eda.MessageHelper.xmlDateTime(new Date)
-      ),
+      RoutingHeader = CMRequestFields.routingHeader(message),
       Sector = commontypes.v01p20.Number01,
       MessageCode = message.messageCode.toString,
       attributes = Map(
-        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](Config.interfaceMode match {
-          case "SIMU" => commontypes.v01p20.SIMU
-          case _ => commontypes.v01p20.PROD
-        })),
+        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](CMRequestFields.documentMode)),
         ("@Duplicate", scalaxb.DataRecord(false)),
         ("@SchemaVersion", scalaxb.DataRecord[ecmplist.v01p20.SchemaVersion](ecmplist.v01p20.Number01u4620)),
       )

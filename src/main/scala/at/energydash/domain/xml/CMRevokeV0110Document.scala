@@ -1,12 +1,11 @@
 package at.energydash.domain.xml
 
-import at.energydash.config.Config
 import at.energydash.domain.eda.MessageHelper.buildCalendarDate
 import at.energydash.domain.enums.EbMsMessageType
 import at.energydash.domain.{EbMsMessage, ResponseData}
 import cmrevoke.v01p10._
 import commontypes.v01p20._
-import ponton.`package`.{Cmrevokev01p10_SchemaVersionFormat, Commontypesv01p20_AddressTypeFormat, Commontypesv01p20_DocumentModeFormat, __BooleanXMLFormat}
+import ponton.`package`.{Cmrevokev01p10_SchemaVersionFormat, Commontypesv01p20_DocumentModeFormat, __BooleanXMLFormat}
 import scalaxb.Helper
 
 import java.util.Date
@@ -40,18 +39,11 @@ object CMRevokeV0110Document {
     val reason = RevokeReason(message)
     new CMRevokeV0110Document(CMRevoke(
       MarketParticipantDirectory = cmrevoke.v01p10.MarketParticipantDirectory(
-        RoutingHeader = RoutingHeader(
-          Sender = RoutingAddress(message.sender, Map(("@AddressType", scalaxb.DataRecord[AddressType](ECNumber)))),
-          Receiver = RoutingAddress(message.receiver, Map(("@AddressType", scalaxb.DataRecord[AddressType](ECNumber)))),
-          DocumentCreationDateTime = at.energydash.domain.eda.MessageHelper.xmlDateTime(new Date)
-        ),
+        RoutingHeader = CMRequestFields.routingHeader(message),
         Sector = Number01,
         MessageCode = message.messageCode.toString,
         attributes = Map(
-          ("@DocumentMode", scalaxb.DataRecord[DocumentMode](Config.interfaceMode match {
-            case "SIMU" => SIMU
-            case _ => PROD
-          })),
+          ("@DocumentMode", scalaxb.DataRecord[DocumentMode](CMRequestFields.documentMode)),
           ("@Duplicate", scalaxb.DataRecord(false)),
           ("@SchemaVersion", scalaxb.DataRecord[SchemaVersion](Number01u4610)),
         )
