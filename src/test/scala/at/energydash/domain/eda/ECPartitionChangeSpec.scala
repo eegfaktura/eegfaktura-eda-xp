@@ -108,6 +108,7 @@ class ECPartitionChangeSpec extends AnyWordSpec with Matchers with EitherValues 
       EcTypeEnum.BEG -> "CC", EcTypeEnum.P2P -> "PP", EcTypeEnum.EVA -> "SC")
 
     "map every ecType to its ECType in 01p20 (01.10)" in {
+      EcTypeEnum.edaCode.keySet shouldBe EcTypeEnum.values.toSet
       val m = decode[EbMsMessage](json).toOption.get
       EcTypeEnum.values.foreach { t =>
         val node = ECPartitionChangeMessage(m.copy(ecType = Some(t))).getVersion().get.toXML
