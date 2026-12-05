@@ -24,6 +24,7 @@ object EcTypeEnum extends Enumeration {
     case GEA => "GC"
     case P2P => "PP"
     case EVA => "SC"
+    case other => throw new IllegalArgumentException(s"$other without a known ecType")
   }
 }
 

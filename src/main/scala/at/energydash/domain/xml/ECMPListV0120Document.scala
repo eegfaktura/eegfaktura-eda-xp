@@ -100,7 +100,8 @@ object ECMPListV0120Document {
       ECID = Some(message.ecId.getOrElse(throw new IllegalArgumentException("ANFORDERUNG_CPF without ecId"))),
       // no default: a missing type is not sent as RC_L (platform#229, E2)
       ECType = Some(message.ecType match {
-        case Some(t) => ecmplist.v01p20.ECType.values.find(_.toString == EcTypeEnum.edaCode(t)).get // 01p20 has every code
+        case Some(t) => ecmplist.v01p20.ECType.values.find(_.toString == EcTypeEnum.edaCode(t)).getOrElse(
+          throw new IllegalArgumentException(s"${message.messageCode} without a known ecType ($t)"))
         case None => throw new IllegalArgumentException(s"${message.messageCode} without a known ecType (<none>)")
       }),
       ECDisModel = Some(message.ecDisModel match {
