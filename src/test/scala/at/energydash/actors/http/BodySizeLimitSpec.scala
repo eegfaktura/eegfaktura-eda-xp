@@ -2,7 +2,7 @@ package at.energydash.actors.http
 
 import at.energydash.actors.MqttPublisher.{MqttCommand, MqttPublish}
 import at.energydash.service.FileService
-import at.energydash.testsupport.LogCapture
+import at.energydash.testsupport.{LogCapture, NoMessage}
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.classic.Level
 import com.typesafe.config.ConfigFactory
@@ -103,7 +103,7 @@ class BodySizeLimitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
       withLog(classOf[PontonRoute]) { log =>
         withServer(ponton(probe)) { base =>
           send(base.withPath(message), xml(largeEnvelope)) shouldBe TooLarge
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
           logged(log(), Level.WARN, s"Ponton request rejected: body larger than the limit of $limit bytes (declared size: ${ByteString(largeEnvelope).length} bytes)") shouldBe true
         }
       }
@@ -114,7 +114,7 @@ class BodySizeLimitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
       withLog(classOf[PontonRoute]) { log =>
         withServer(ponton(probe)) { base =>
           send(base.withPath(message), chunked(largeEnvelope)) shouldBe TooLarge
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
           logged(log(), Level.WARN, "(declared size: none)") shouldBe true
         }
       }
@@ -134,7 +134,7 @@ class BodySizeLimitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
       withServer(ponton(probe, Map("RC100181" -> Uri("http://127.0.0.1:1/pontonxp/message")))) { base =>
         send(base.withPath(message), xml(largeEnvelope)) shouldBe TooLarge
         send(base.withPath(message), chunked(largeEnvelope)) shouldBe TooLarge
-        probe.expectNoMessage(300.millis)
+        NoMessage.expect(probe)
       }
     }
 
@@ -153,7 +153,7 @@ class BodySizeLimitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
         withServer(target) { targetBase =>
           withServer(ponton(probe, Map("RC100181" -> targetBase.withPath(message)))) { base =>
             send(base.withPath(message), xml(envelope)) shouldBe StatusCodes.InternalServerError
-            probe.expectNoMessage(300.millis)
+            NoMessage.expect(probe)
             logged(log(), Level.ERROR, "refused as too large") shouldBe true
           }
         }
@@ -189,7 +189,7 @@ class BodySizeLimitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
       val probe = createTestProbe[MqttCommand]()
       withServer(admin(probe)) { base =>
         send(base.withPath(adminUpload), upload("x" * (limit.toInt + 1))) shouldBe TooLarge
-        probe.expectNoMessage(300.millis)
+        NoMessage.expect(probe)
         send(base.withPath(adminUpload), upload("x" * 100)) shouldBe StatusCodes.Created
         probe.expectMessageType[MqttPublish](3.seconds)
       }
@@ -199,7 +199,7 @@ class BodySizeLimitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
       val probe = createTestProbe[MqttCommand]()
       withServer(admin(probe)) { base =>
         send(base.withPath(adminUpload), chunkedUpload(parts = 5, partBytes = 20 * 1024)) shouldBe TooLarge
-        probe.expectNoMessage(500.millis)
+        NoMessage.expect(probe)
         send(base.withPath(adminUpload), chunkedUpload(parts = 2, partBytes = 20 * 1024)) shouldBe StatusCodes.Created
         probe.expectMessageType[MqttPublish](3.seconds)
         probe.expectMessageType[MqttPublish](3.seconds)
