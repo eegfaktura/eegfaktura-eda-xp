@@ -33,6 +33,7 @@ class CatalogScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
       else ProtocolCatalog.row("ANFORDERUNG_ECON", "02.40")
     request(next.message.asJson)
     awaitPonton(1).map(r => SoapEnvelope.header(r.envelope)("MessageType")) shouldBe List(next.code)
+    await(s"eda/response/rc100401/protocol/${process(next.code).toLowerCase}") // its echo, not left for the next test
   }
 
   "S0: outbound" should {
