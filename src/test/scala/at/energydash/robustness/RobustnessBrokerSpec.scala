@@ -18,7 +18,7 @@ class RobustnessBrokerSpec extends ScalaTestWithActorTestKit with AnyWordSpecLik
       val g = graph("r3")
       try {
         val answer = EbMsMessage(conversationId = "C", sender = "AT003000", receiver = Tenant, messageCode = EbMsMessageType.ONLINE_REG_ANSWER)
-        val publisher = g.kit.spawn(at.energydash.mqtt.MqttSystem(at.energydash.config.Config.getMqttConfig()))
+        val publisher = g.mqtt // the graph's own MQTT client: a second one would use the same client id and evict it
         eventually(timeout(10.seconds), interval(300.millis)) {
           publisher ! EdaEventReceived(EdaInboundMessage("EC_REQ_ONL", answer), None)
           await("eda/response/rc100401/protocol/ec_req_onl", 300.millis)

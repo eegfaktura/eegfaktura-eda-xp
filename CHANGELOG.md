@@ -16,6 +16,8 @@ this changelog highlights the changes relevant for overview and operations.
   test-only parameter; the bundled `application.conf` no longer repeats the Slick pool of `reference.conf` (the
   resolved settings are unchanged). Tests: no fixed 300 ms window for "nothing sent", one sending-day matcher,
   mailbox clean-up in `finally`, no assertions on message wording.
+- **Tests** (tracking eda-xp 261205-mm3): `RobustnessBrokerSpec` R3 sends through the graph's own MQTT client instead of a
+  second `MqttSystem` with the same client id, which could evict the first; no production change.
 
 ## [1.6.2] – 2026-12-03
 
