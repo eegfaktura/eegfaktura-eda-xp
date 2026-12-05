@@ -27,6 +27,8 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
   private val answer = EbMsMessage(conversationId = "C", sender = "AT003000", receiver = "RC100401",
     messageCode = EbMsMessageType.ONLINE_REG_ANSWER)
   private val event = EdaEventReceived(EdaInboundMessage("EC_REQ_ONL", answer), None)
+  /** Restart delays for the tests that wait out a backoff (production: 4 s, doubling). */
+  private val ShortBackoff = 200.millis
   private val Topic = "eda/response/rc100401/protocol/ec_req_onl"
 
   private def starts[T](body: (() => Int) => T): T = LogCapture.during(MqttSystem.getClass.getName) { events =>
@@ -43,6 +45,7 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     }
 
   "MqttSystem while connecting (no broker)" should {
+    // the production backoff here: without a broker a short one would restart on its own and move the count
     "restart on TerminatedWithError" in starts { count =>
       val ref = spawn(MqttSystem(Config.getMqttConfig()))
       eventually(timeout(3.seconds))(count() shouldBe 1)
@@ -51,10 +54,10 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
       testKit.stop(ref)
     }
     "stop after Terminate and TerminatedOk" in {
-      val ref = spawn(MqttSystem(Config.getMqttConfig()))
+      val ref = spawn(MqttSystem(Config.getMqttConfig(), ShortBackoff, ShortBackoff * 5))
       ref ! Terminate
       ref ! TerminatedOk
-      // no broker: the client fails at once and the messages wait out the restart backoff (from 4 s, doubling)
+      // no broker: the client fails at once and the messages wait out the (short, injected) restart backoff
       createTestProbe().expectTerminated(ref, 15.seconds)
     }
   }
@@ -63,7 +66,7 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     "publish an event with its ack and call the ack" in TestBroker.withBroker { _ =>
       val recorder = new MqttRecorder("eda/response/#")
       try {
-        val ref = spawn(MqttSystem(Config.getMqttConfig()))
+        val ref = spawn(MqttSystem(Config.getMqttConfig(), ShortBackoff, ShortBackoff * 5))
         delivers(ref, recorder, 10.seconds)
         val acked = new AtomicInteger()
         ref ! EdaEventReceived(EdaInboundMessage("EC_REQ_ONL", answer), Some(() => { acked.incrementAndGet(); Future.successful(Done) }))
@@ -75,7 +78,7 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     "ignore TerminatedOk, restart on TerminatedWithError and deliver again" in TestBroker.withBroker { _ =>
       val recorder = new MqttRecorder("eda/response/#")
       try starts { count =>
-        val ref = spawn(MqttSystem(Config.getMqttConfig()))
+        val ref = spawn(MqttSystem(Config.getMqttConfig(), ShortBackoff, ShortBackoff * 5))
         delivers(ref, recorder, 10.seconds)
         ref ! TerminatedOk
         delivers(ref, recorder, 3.seconds)
@@ -89,7 +92,7 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     "after Terminate ignore events and wait for TerminatedOk, then stop (pinned)" in TestBroker.withBroker { _ =>
       val recorder = new MqttRecorder("eda/response/#")
       try {
-        val ref = spawn(MqttSystem(Config.getMqttConfig()))
+        val ref = spawn(MqttSystem(Config.getMqttConfig(), ShortBackoff, ShortBackoff * 5))
         delivers(ref, recorder, 10.seconds)
         // delivers may have published more than one event; one that arrives late must not count below
         recorder.drain()
@@ -104,7 +107,7 @@ class MqttSystemStateSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     "after Terminate stop on TerminatedWithError" in TestBroker.withBroker { _ =>
       val recorder = new MqttRecorder("eda/response/#")
       try {
-        val ref = spawn(MqttSystem(Config.getMqttConfig()))
+        val ref = spawn(MqttSystem(Config.getMqttConfig(), ShortBackoff, ShortBackoff * 5))
         delivers(ref, recorder, 10.seconds)
         ref ! Terminate
         ref ! TerminatedWithError(new RuntimeException("test: stream failed while terminating"))

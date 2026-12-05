@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPOutputStream
 import scala.util.Try
 import scala.concurrent.{Future, Promise}
-import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
 trait EdaEvent {
   val protocol: String
@@ -86,7 +86,11 @@ object MqttProtocol {
 object MqttSystem extends ActorContextImplicits with MqttPaths {
   import at.energydash.domain.JsonImplicit._
 
-  def apply(cfg: MqttConfig): Behavior[MqttCmd] = {
+  val MinBackoff: FiniteDuration = 4.seconds
+  val MaxBackoff: FiniteDuration = 1.minute
+
+  /** The backoffs are the restart delays after a failed connection; tests pass short ones instead of waiting them out. */
+  def apply(cfg: MqttConfig, minBackoff: FiniteDuration = MinBackoff, maxBackoff: FiniteDuration = MaxBackoff): Behavior[MqttCmd] = {
     val baseTopic = cfg.base_name.getOrElse("eda2mqtt")
     Behaviors.supervise[MqttCmd] {
       Behaviors.setup { implicit context =>
@@ -124,7 +128,7 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
             terminatingOk(context)
         }
       }
-    }.onFailure(SupervisorStrategy.restartWithBackoff(minBackoff = 4.seconds, maxBackoff = 1.minute, randomFactor = 0.2))
+    }.onFailure(SupervisorStrategy.restartWithBackoff(minBackoff, maxBackoff, randomFactor = 0.2))
   }
 
   /** complete() throws when the stream has already ended, e.g. failed to connect; then there is nothing to close. */
