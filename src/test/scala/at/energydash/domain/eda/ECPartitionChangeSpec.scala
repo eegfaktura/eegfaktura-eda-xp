@@ -103,23 +103,23 @@ class ECPartitionChangeSpec extends AnyWordSpec with Matchers with EitherValues 
     }
 
     // platform#229, E2: every type maps to its ECType, PP/SC only in 01p20, no RC_L default
-    val ecTypes = Seq(EcTypeEnum.GEA -> "GC", EcTypeEnum.REGIONAL -> "RC_R", EcTypeEnum.LOCAL -> "RC_L",
+    // the codes of the EDA schema, the test's own reference for EcTypeEnum.edaCode
+    val expected = Map(EcTypeEnum.GEA -> "GC", EcTypeEnum.REGIONAL -> "RC_R", EcTypeEnum.LOCAL -> "RC_L",
       EcTypeEnum.BEG -> "CC", EcTypeEnum.P2P -> "PP", EcTypeEnum.EVA -> "SC")
 
     "map every ecType to its ECType in 01p20 (01.10)" in {
-      ecTypes.map(_._1).toSet shouldBe EcTypeEnum.values.toSet
       val m = decode[EbMsMessage](json).toOption.get
-      ecTypes.foreach { case (t, expected) =>
+      EcTypeEnum.values.foreach { t =>
         val node = ECPartitionChangeMessage(m.copy(ecType = Some(t))).getVersion().get.toXML
-        withClue(t)((node \ "ProcessDirectory" \ "ECType").text shouldBe expected)
+        withClue(t)((node \ "ProcessDirectory" \ "ECType").text shouldBe expected(t))
       }
     }
 
     "map the four EEG/BEG/GEA types in 01p10 (01.00) and refuse P2P/EVA there" in {
       val m = decode[EbMsMessage](json.replace("\"01.10\"", "\"01.00\"")).toOption.get
-      ecTypes.take(4).foreach { case (t, expected) =>
+      (EcTypeEnum.values -- Set(EcTypeEnum.P2P, EcTypeEnum.EVA)).foreach { t =>
         val node = ECPartitionChangeMessage(m.copy(ecType = Some(t))).getVersion().get.toXML
-        withClue(t)((node \ "ProcessDirectory" \ "ECType").text shouldBe expected)
+        withClue(t)((node \ "ProcessDirectory" \ "ECType").text shouldBe expected(t))
       }
       Seq(EcTypeEnum.P2P, EcTypeEnum.EVA).foreach { t =>
         val e = the[IllegalArgumentException] thrownBy ECPartitionChangeMessage(m.copy(ecType = Some(t))).getVersion().get.toXML

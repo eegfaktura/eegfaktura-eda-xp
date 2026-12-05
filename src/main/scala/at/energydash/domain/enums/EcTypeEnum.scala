@@ -15,6 +15,16 @@ object EcTypeEnum extends Enumeration {
   // Peer-to-Peer and Eigenversorgung (ElWG, platform#229): ECType PP / SC, only in ECMPList 01p20
   val P2P: EcTypeEnum.Value = Value("P2P")
   val EVA: EcTypeEnum.Value = Value("EVA")
+
+  /** The ECType code in the EDA schemas (ECMPList); PP and SC exist only from ECMPList 01p20 on. */
+  def edaCode(t: Value): String = t match {
+    case BEG => "CC"
+    case LOCAL => "RC_L"
+    case REGIONAL => "RC_R"
+    case GEA => "GC"
+    case P2P => "PP"
+    case EVA => "SC"
+  }
 }
 
 object EcDisModelEnum extends Enumeration {
