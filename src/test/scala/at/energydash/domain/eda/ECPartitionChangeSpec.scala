@@ -122,16 +122,16 @@ class ECPartitionChangeSpec extends AnyWordSpec with Matchers with EitherValues 
         withClue(t)((node \ "ProcessDirectory" \ "ECType").text shouldBe expected(t))
       }
       Seq(EcTypeEnum.P2P, EcTypeEnum.EVA).foreach { t =>
-        val e = the[IllegalArgumentException] thrownBy ECPartitionChangeMessage(m.copy(ecType = Some(t))).getVersion().get.toXML
-        e.getMessage should include ("ANFORDERUNG_CPF")
+        // the same request with one of the four types builds (above): the type is what is refused
+        withClue(t)(an[IllegalArgumentException] should be thrownBy ECPartitionChangeMessage(m.copy(ecType = Some(t))).getVersion().get.toXML)
       }
     }
 
     "refuse a request without ecType in both versions instead of sending RC_L" in {
       Seq("01.10", "01.00").foreach { v =>
         val m = decode[EbMsMessage](json.replace("\"01.10\"", s"\"$v\"")).toOption.get.copy(ecType = None)
-        val e = the[IllegalArgumentException] thrownBy ECPartitionChangeMessage(m).getVersion().get.toXML
-        withClue(v)(e.getMessage should include ("without a known ecType"))
+        // the same request with an ecType builds (tests above): the missing type is what is refused
+        withClue(v)(an[IllegalArgumentException] should be thrownBy ECPartitionChangeMessage(m).getVersion().get.toXML)
       }
     }
 

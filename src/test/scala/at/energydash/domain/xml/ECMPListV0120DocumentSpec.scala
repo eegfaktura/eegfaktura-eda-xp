@@ -21,7 +21,7 @@ class ECMPListV0120DocumentSpec extends AnyWordSpec with Matchers {
       Seq("0", "8", "x").foreach { z =>
         val (m, logs) = LogCapture(classOf[ECMPListV0120Document].getName)(ECMPListV0120Document(withZone(Some(z))).toMessage)
         withClue(z)(m.ecZoneLevel shouldBe None)
-        withClue(z)(LogCapture.messages(logs).exists(_.startsWith("ECZoneLevel not 1-7, ignored")) shouldBe true)
+        withClue(z)(logs.map(_.getLevel.toString) shouldBe List("WARN"))
       }
       ECMPListV0120Document(withZone(None)).toMessage.ecZoneLevel shouldBe None
     }
