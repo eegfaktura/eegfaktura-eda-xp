@@ -19,12 +19,11 @@ class SlickTenantConfigRepository(databaseConfig: DatabaseConfig[PostgresProfile
     databaseConfig.db.run(qq.result)
   }
 
-  def create(tenantConfig: TenantConfig): Future[TenantConfig] =
-      databaseConfig.db.run(
-          (tenantConfigs returning tenantConfigs).insertOrUpdate(tenantConfig).map(_.head)
-      )
+  def create(tenantConfig: TenantConfig): Future[TenantConfig] = upsert(tenantConfig).map(_.head)
 
-  def update(tenantConfig: TenantConfig): Future[Option[TenantConfig]] =
+  def update(tenantConfig: TenantConfig): Future[Option[TenantConfig]] = upsert(tenantConfig)
+
+  private def upsert(tenantConfig: TenantConfig): Future[Option[TenantConfig]] =
     databaseConfig.db.run((tenantConfigs returning tenantConfigs).insertOrUpdate(tenantConfig))
 }
 
