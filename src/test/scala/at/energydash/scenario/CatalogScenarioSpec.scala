@@ -7,7 +7,6 @@ import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import org.scalatest.wordspec.AnyWordSpecLike
 
 import java.time.LocalDate
-import scala.concurrent.duration._
 
 /**
  * S0 — every row of the protocol catalog end to end through the actor graph (protocol-changes.md §5 step 6):
@@ -24,6 +23,17 @@ class CatalogScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
 
   private val process = ProtocolCatalog.codes.map(c => c.code -> c.process).toMap
   private val IdFormat = """RC100401\d{8}\d+\d{10}"""
+
+  /**
+   * Nothing of the refused request reached the fake Ponton. eda/request is handled one request after the other
+   * (MqttRequestStream, mapAsync(1)): a request of another type sent next is the first one there.
+   */
+  private def nothingSent(refusedCode: String): Unit = {
+    val next = if (refusedCode == "ANFORDERUNG_ECON") ProtocolCatalog.row("ANFORDERUNG_ECOF", "02.30")
+      else ProtocolCatalog.row("ANFORDERUNG_ECON", "02.40")
+    request(next.message.asJson)
+    awaitPonton(1).map(r => SoapEnvelope.header(r.envelope)("MessageType")) shouldBe List(next.code)
+  }
 
   "S0: outbound" should {
     ProtocolCatalog.outbound.foreach { row =>
@@ -52,8 +62,7 @@ class CatalogScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
           request(row.message.asJson)
           val error = await("eda/response/rc100401/protocol/error")
           error.hcursor.downField("errorMessage").as[String].toOption.get should include (row.code)
-          // The error is answered after the build failed, before any HTTP call: a short look suffices.
-          awaitPonton(1, 300.millis) shouldBe empty
+          nothingSent(row.code)
         }
         val outcome = () => if (row.sends) run() else notSent()
         row.knownError match {
@@ -72,7 +81,7 @@ class CatalogScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
       request(cpf.message.asJson.deepMerge(io.circe.Json.obj("ecType" -> io.circe.Json.fromString("PC"))))
       val error = await("eda/response/error")
       error.hcursor.downField("errorMessage").as[String].toOption.get shouldBe "Parse Payload"
-      awaitPonton(1, 300.millis) shouldBe empty
+      nothingSent(cpf.code)
     }
   }
 
