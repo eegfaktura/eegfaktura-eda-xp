@@ -1,15 +1,9 @@
 package at.energydash.domain.xml
 
-import at.energydash.config.Config
 import at.energydash.domain.EbMsMessage
-import at.energydash.domain.eda.MessageHelper.{buildCalendarDate, getNow}
-import at.energydash.domain.enums.MeterDirectionType
 import cmrequest._
 import commontypes.v01p20._
-import ponton.`package`.{Cmrequestv01p21_SchemaVersionFormat, Commontypesv01p20_AddressTypeFormat, Commontypesv01p20_DocumentModeFormat, __BooleanXMLFormat}
-import scalaxb.Helper
-
-import java.util.Date
+import ponton.`package`.{Cmrequestv01p21_SchemaVersionFormat, Commontypesv01p20_DocumentModeFormat, __BooleanXMLFormat}
 
 class CMRequestV0121Document(doc: v01p21.CMRequest) {
   def toDoc: v01p21.CMRequest = doc
@@ -18,18 +12,11 @@ class CMRequestV0121Document(doc: v01p21.CMRequest) {
 object CMRequestV0121Document {
   def apply(message: EbMsMessage):CMRequestV0121Document = new CMRequestV0121Document(v01p21.CMRequest(
     MarketParticipantDirectory = v01p21.MarketParticipantDirectory(
-      RoutingHeader(
-        RoutingAddress(message.sender, Map(("@AddressType", scalaxb.DataRecord[AddressType](ECNumber)))),
-        RoutingAddress(message.receiver, Map(("@AddressType", scalaxb.DataRecord[AddressType](ECNumber)))),
-        at.energydash.domain.eda.MessageHelper.xmlDateTime(new Date)
-      ),
+      CMRequestFields.routingHeader(message),
       Number01,
       message.messageCode.toString,
       Map(
-        ("@DocumentMode", scalaxb.DataRecord[DocumentMode](Config.interfaceMode match {
-          case "SIMU" => SIMU
-          case _ => PROD
-        })),
+        ("@DocumentMode", scalaxb.DataRecord[DocumentMode](CMRequestFields.documentMode)),
         ("@Duplicate", scalaxb.DataRecord(false)),
         ("@SchemaVersion", scalaxb.DataRecord[v01p21.SchemaVersion](v01p21.Number01u4621)),
       )
@@ -37,28 +24,20 @@ object CMRequestV0121Document {
     ProcessDirectory = v01p21.ProcessDirectory(
       MessageId = message.messageId.get,
       ConversationId = message.conversationId,
-      ProcessDate = Helper.toCalendar(getNow().toString), // sending day (Vienna), EC_REQ_ONL/EC_REQ_OFF: "immer mit dem Anfragedatum"
+      ProcessDate = CMRequestFields.processDate,
       MeteringPoint = message.meter.map(x => x.meteringPoint),
       CMRequestId = message.requestId.get,
       ConsentId = message.meter.flatMap(m=>m.consentId),
       CMRequest = Some(v01p21.ReqType(
         ReqDatType = "EnergyCommunityRegistration",
-        DateFrom = Helper.toCalendar(
-          message.meter.flatMap(m => m.from.map (f => buildCalendarDate(f)))
-            .getOrElse(getNow(Some(1)).toString)),
-        DateTo = None, // EC_REQ_ONL/EC_REQ_OFF 3: "Bis-Datum darf … nicht befüllt werden" (platform#275)
-        ECPartFact=message.meter.map { m => m.partFact.getOrElse(100)},
+        DateFrom = CMRequestFields.dateFrom(message),
+        DateTo = CMRequestFields.dateTo,
+        ECPartFact = CMRequestFields.ecPartFact(message),
         MeteringIntervall = None, //Some(QHValue),
         TransmissionCycle = None, //Some(DValue2),
         ECID = message.ecId,
         ECShare = message.meter.flatMap(_.share),
-        EnergyDirection = message.meter.map { m =>
-          m.direction match {
-            case Some(MeterDirectionType.CONSUMPTION) => v01p21.CONSUMPTION
-            case Some(MeterDirectionType.GENERATION) => v01p21.GENERATION
-            case _ => v01p21.CONSUMPTION
-          }
-        }
+        EnergyDirection = CMRequestFields.energyDirection(message, v01p21.CONSUMPTION, v01p21.GENERATION)
       ))
     )
   ))
