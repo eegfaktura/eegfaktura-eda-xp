@@ -68,6 +68,11 @@ class ConversationStoreSpec extends ScalaTestWithActorTestKit with AnyWordSpecLi
       TestDb.seedEeg("RC100401", "AT00300000000RC100401000000000001")
       aggregate(EdaNotification("CR_MSG", crmsg)).message.ecId shouldBe Some("AT00300000000RC100401000000000001")
     }
+    "fill a missing ecId for a registration abort without a stored conversation" in {
+      TestDb.seedEeg("RC100401", "AT00300000000RC100401000000000001")
+      aggregate(EdaNotification("CR_MSG", crmsg.copy(messageCode = EbMsMessageType.ONLINE_REG_ABORT))).message.ecId shouldBe
+        Some("AT00300000000RC100401000000000001")
+    }
     "leave the ecId empty when the receiver has no community row (pinned)" in {
       aggregate(EdaNotification("CR_MSG", crmsg)).message.ecId shouldBe None
     }

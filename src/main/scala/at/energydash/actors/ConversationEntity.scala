@@ -26,6 +26,13 @@ object ConversationEntity {
 
   final case class MergeError(error: String) extends EdaCommand
 
+  /** Answers of a registration (online and offline); they carry no community id of their own. */
+  val RegistrationAnswers: Set[EbMsMessageType.Value] = Set(
+    EbMsMessageType.ONLINE_REG_ANSWER, EbMsMessageType.ONLINE_REG_ABORT, EbMsMessageType.ONLINE_REG_REJECTION,
+    EbMsMessageType.ONLINE_REG_APPROVAL, EbMsMessageType.ONLINE_REG_COMPLETION,
+    EbMsMessageType.OFFLINE_REG_ANSWER, EbMsMessageType.OFFLINE_REG_ABORT, EbMsMessageType.OFFLINE_REG_REJECTION,
+    EbMsMessageType.OFFLINE_REG_APPROVAL, EbMsMessageType.OFFLINE_REG_COMPLETION)
+
   def mergeEbmsMessage(stored: Option[EbMsMessage], current: EbMsMessage): EbMsMessage = {
     current.messageCode match {
       case EbMsMessageType.ENERGY_SYNC_REJECTION | EbMsMessageType.ENERGY_SYNC_RES =>
@@ -34,8 +41,7 @@ object ConversationEntity {
         current.copy(consentEnd = stored.flatMap(_.consentEnd), ecId = stored.flatMap(_.ecId))
       case EbMsMessageType.CHANGE_METER_PARTITION_ANSWER | EbMsMessageType.CHANGE_METER_PARTITION_REJECTION =>
         current.copy(meterList = stored.flatMap(_.meterList), ecId = stored.flatMap(_.ecId))
-      case EbMsMessageType.ONLINE_REG_ANSWER | EbMsMessageType.ONLINE_REG_ABORT | EbMsMessageType.ONLINE_REG_REJECTION | EbMsMessageType.ONLINE_REG_APPROVAL | EbMsMessageType.ONLINE_REG_COMPLETION |
-           EbMsMessageType.OFFLINE_REG_ANSWER | EbMsMessageType.OFFLINE_REG_ABORT | EbMsMessageType.OFFLINE_REG_REJECTION | EbMsMessageType.OFFLINE_REG_APPROVAL | EbMsMessageType.OFFLINE_REG_COMPLETION if stored.flatMap(_.ecId).isDefined =>
+      case t if RegistrationAnswers(t) && stored.flatMap(_.ecId).isDefined =>
         current.copy(ecId = stored.flatMap(_.ecId))
       case EbMsMessageType.ZP_LIST_RESPONSE if stored.flatMap(_.ecId).isDefined =>
         current.copy(ecId = stored.flatMap(_.ecId))

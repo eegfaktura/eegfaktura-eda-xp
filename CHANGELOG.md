@@ -18,6 +18,7 @@ this changelog highlights the changes relevant for overview and operations.
   mailbox clean-up in `finally`, no assertions on message wording.
 - **Tests** (tracking eda-xp 261205-mm3): `RobustnessBrokerSpec` R3 sends through the graph's own MQTT client instead of a
   second `MqttSystem` with the same client id, which could evict the first; no production change.
+
 - **Code quality, full review December** (tracking eda-xp 261205-mm2-2, -5 to -9, -13 to -18, -20, -22 to -24; no change to
   MQTT topics or payloads, EDA XML, the SOAP call to Ponton, database writes or mail handling): the outbound
   builders share the routing header and document mode; `register` is `update`; the repository traits with one
@@ -27,9 +28,12 @@ this changelog highlights the changes relevant for overview and operations.
   provider, one setup in `MqttRequestStreamSpec`, a marker instead of fixed "nothing published" windows.
 
 ### Fixed
-- **Registration abort without community id** (tracking eda-xp 261205-mm4): a registration aborted by the grid operator
-  (ABBRUCH_ECON/ABBRUCH_ECOF) now carries the community id to the backend, so the metering point is marked rejected
-  instead of staying pending. The merge list named the ANSWER types twice and missed the two ABORT types.
+- **Registration abort without community id** (tracking eda-xp 261205-mm4, with the backend change
+  `fix/reg-abort-meters`): a registration aborted by the grid operator (ABBRUCH_ECON/ABBRUCH_ECOF) now carries the
+  community id to the backend, also when the stored conversation is missing (fallback from `base.eeg`). The merge list
+  named the ANSWER types twice and missed the two ABORT types; one shared set of the registration answer types now
+  serves the merge and the ecId fallback. Setting the metering point to rejected needs the backend change; deploy the
+  backend first or together. Before that, an abort with community id only adds a history entry.
 
 ## [1.6.2] – 2026-12-03
 
