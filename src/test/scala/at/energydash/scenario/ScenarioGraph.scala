@@ -41,7 +41,7 @@ final class ScenarioGraph(name: String, journal: String) {
 
   val conversations = kit.spawn(ConversationEntity(), "conversationentity")
   private val aggregator = kit.spawn(EbMsAggregator(conversations), "ebMsAggregator")
-  val mqtt = kit.spawn(MqttSystem(Config.getMqttConfig()), "mqtt-system")
+  val mqtt = kit.spawn(MqttSystem(Config.getMqttConfig), "mqtt-system")
   val publisher = kit.spawn(MqttPublisher(mqtt, aggregator), "mqtt-publisher")
   private val prepare = kit.spawn(PrepareMessageActor(), "message-transformer")
   val tenants = kit.spawn(TenantProvider(publisher), "tenant-provider")
@@ -62,7 +62,7 @@ final class ScenarioGraph(name: String, journal: String) {
     Tenants.awaitReady(tenants, kit)
     val stream = MqttRequestStream(tenants, prepare, conversations)
     val subscribed = stream.runCommand(
-      MqttSource.atMostOnce(settings, MqttSubscriptions(Map(Config.getMqttConfig().subTopic -> MqttQoS.AtLeastOnce)), bufferSize = 10),
+      MqttSource.atMostOnce(settings, MqttSubscriptions(Map(Config.getMqttConfig.subTopic -> MqttQoS.AtLeastOnce)), bufferSize = 10),
       MqttSink(settings.withClientId(s"$client/pong"), MqttQoS.atLeastOnce))
     Await.result(subscribed, 10.seconds)
     this

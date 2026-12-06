@@ -62,7 +62,7 @@ class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
       case AggregateNotification(_, n, replyTo) => replyTo ! MqttPublish(n); Behaviors.same
       case _ => Behaviors.same
     })
-    val mqttSystem = testKit.spawn(MqttSystem(Config.getMqttConfig().copy(host = "127.0.0.1", port = port, base_name = None), ShortBackoff, ShortBackoff * 5))
+    val mqttSystem = testKit.spawn(MqttSystem(Config.getMqttConfig.copy(host = "127.0.0.1", port = port, baseName = "eda2mqtt"), ShortBackoff, ShortBackoff * 5))
     val publisher = testKit.spawn(MqttPublisher(mqttSystem, aggregator))
     val route = new PontonRoute(publisher, maxBodyBytes = BodySizeLimit.maxBytes(system.settings.config))
     val binding = Await.result(Http().newServerAt("127.0.0.1", 0).bind(route.pontonRoutes), 5.seconds)

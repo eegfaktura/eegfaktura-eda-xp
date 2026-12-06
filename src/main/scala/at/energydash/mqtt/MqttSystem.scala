@@ -91,7 +91,7 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
 
   /** The backoffs are the restart delays after a failed connection; tests pass short ones instead of waiting them out. */
   def apply(cfg: MqttConfig, minBackoff: FiniteDuration = MinBackoff, maxBackoff: FiniteDuration = MaxBackoff): Behavior[MqttCmd] = {
-    val baseTopic = cfg.base_name.getOrElse("eda2mqtt")
+    val baseTopic = cfg.baseName
     Behaviors.supervise[MqttCmd] {
       Behaviors.setup { implicit context =>
 

@@ -168,20 +168,20 @@ object MqttRequestStream {
 
   private val consumerSettings =
     MqttConnectionSettings(
-      Config.getMqttConfig().url,
-      Config.getMqttConfig().consumerId,
+      Config.getMqttConfig.url,
+      Config.getMqttConfig.consumerId,
       new MemoryPersistence)
       .withAutomaticReconnect(true)
       .withCleanSession(false)
 
   private def mqttSource: Source[MqttMessage, Future[Done]] = MqttSource.atMostOnce(
     consumerSettings,
-    MqttSubscriptions(Map(Config.getMqttConfig().subTopic -> MqttQoS.AtLeastOnce)),
+    MqttSubscriptions(Map(Config.getMqttConfig.subTopic -> MqttQoS.AtLeastOnce)),
     bufferSize = 10
   )
 
   private def mqttSink: Sink[MqttMessage, Future[Done]] =
     MqttSink(
-      MqttRequestStream.consumerSettings.withClientId(clientId = s"${Config.getMqttConfig().consumerId}/pong"),
+      MqttRequestStream.consumerSettings.withClientId(clientId = s"${Config.getMqttConfig.consumerId}/pong"),
       MqttQoS.atLeastOnce)
 }
