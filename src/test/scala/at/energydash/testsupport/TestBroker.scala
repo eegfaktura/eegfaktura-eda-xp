@@ -77,7 +77,8 @@ object TestBroker {
   def stop(server: Server): Unit = {
     val hits = Option(takeovers.remove(server)) // None: stopped before (a spec stops the broker its restart replaced)
     hits.foreach(_ => server.stopServer())
-    lock.synchronized { claimed = 0 }
+    // only a running broker gives its port back: a replacement may already run on it
+    if (hits.isDefined) lock.synchronized { claimed = 0 }
     connected.remove(server); connects.remove(server)
     val ids = hits.map(_.asScala.toList.distinct).getOrElse(Nil)
     if (ids.nonEmpty)

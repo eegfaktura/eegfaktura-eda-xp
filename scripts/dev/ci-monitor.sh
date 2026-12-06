@@ -24,7 +24,7 @@ sample() {
   top=$(ps -eo rss=,comm= --sort=-rss | head -1 | awk '{printf "%s:%dMB", $2, $1/1024}')
   echo "ci-monitor $(date -u +%T) load=$(cut -d' ' -f1-3 /proc/loadavg | tr ' ' '/') mem=${mem}MB swap=${swap}MB" \
     "procs=$(ps -e --no-headers | wc -l) threads=$(ps -eLf --no-headers | wc -l)" \
-    "java=$(pgrep -c java) postgres=$(pgrep -c postgres) tcploop=$(ss -tan state established 2>/dev/null | grep -c ' 127.0.0.1:') top=$top"
+    "java=$(pgrep -c java) postgres=$(pgrep -c postgres) tcploop=$(ss -tan state established 2>/dev/null | grep -cE '127\.0\.0\.1\]?:') top=$top"
 }
 
 case "${1:-}" in
