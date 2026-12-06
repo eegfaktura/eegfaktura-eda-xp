@@ -164,7 +164,7 @@ lazy val root = (project in file("."))
     // warnings stay non-fatal; the generated scalaxb/gRPC sources under src_managed are silenced
     scalacOptions ++= Seq("-deprecation", "-Wunused:imports,privates,locals", "-Wconf:src=src_managed/.*:s"),
 
-    // Pekko ist auf Maven Central, kein Lightbend-Resolver noetig; mock-javamail (test) only exists here
+    // Pekko is on Maven Central, no Lightbend resolver needed; mock-javamail (test) only exists here
     resolvers += "repo.jenkins-ci.org" at "https://repo.jenkins-ci.org/releases",
 
     libraryDependencies ++= Seq(
