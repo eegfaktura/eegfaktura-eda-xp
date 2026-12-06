@@ -26,7 +26,22 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17.0.19+10'
-          cache: 'sbt'
+          cache-jdk: true
+
+      # Only this job (the full suite, with coverage) saves the sbt cache; the unit job of the PR checks only
+      # restores it. With setup-java's shared cache the job that finished first saved it, and when that was the
+      # unit job the scoverage packages were missing: every full run fetched them again from Maven Central
+      # (HTTP 429). The restore key falls back to the last cache when a build file changes. The path list must
+      # stay identical to the one in pr-checks.yml (the cache version is derived from it).
+      - name: sbt cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: |
+            ~/.sbt
+            ~/.ivy2/cache
+            ~/.cache/coursier
+          key: sbt-test-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/**.sbt', 'project/**.scala') }}
+          restore-keys: sbt-test-${{ runner.os }}-
 
       - name: Setup sbt
         uses: sbt/setup-sbt@6158cb0903b8ceeae04f830055f3155e1b6a5ad7 # v1.5.11

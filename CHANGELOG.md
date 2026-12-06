@@ -8,6 +8,13 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Changed
+- **CI: only the full test suite saves the sbt cache** (platform#298). The unit and the full job shared
+  setup-java's sbt cache, and the job that finished first saved it; when that was the unit job the coverage packages
+  were missing, and every full run fetched them again from Maven Central (HTTP 429 turned a run red before any test).
+  Now the full suite saves the cache and the unit job only restores it; a changed build file falls back to the last
+  cache instead of downloading everything. The JDK cache stays on.
+
 ## [1.7.0] – 2026-12-06
 
 ### Fixed
