@@ -21,7 +21,7 @@ on that date; the other rows are taken over from the build files and still have 
 | com.fasterxml.jackson (core, databind, dataformat-cbor, dataformat-toml, datatype-jdk8, datatype-jsr310, module-parameter-names, module-scala; annotations 2.21) | 2.21.9 (2026-11-24) | Apache-2.0 | compile (through pekko-serialization-jackson and flyway-core, pinned in `build.sbt`) | 2026-12-03 (POM) |
 | Apache Pekko HTTP (http, http-xml) | 1.2.0 | Apache-2.0 | compile | open |
 | Apache Pekko Connectors MQTT (mqtt) | 1.1.0 | Apache-2.0 | compile | open |
-| io.circe (core, generic, parser) | 0.14.3 | Apache-2.0 | compile | open |
+| io.circe (core, generic, parser) | 0.14.16 | Apache-2.0 | compile | open |
 | com.typesafe.slick (slick, slick-hikaricp) | 3.5.1 | BSD-2-Clause | compile | open |
 | com.github.tminglei:slick-pg, slick-pg_circe-json | 0.22.2 | BSD-2-Clause | compile | open |
 | org.postgresql:postgresql | 42.7.3 | BSD-2-Clause | compile | open |
