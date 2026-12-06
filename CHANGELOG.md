@@ -19,6 +19,11 @@ this changelog highlights the changes relevant for overview and operations.
 - **Tests** (tracking eda-xp 261205-mm3): `RobustnessBrokerSpec` R3 sends through the graph's own MQTT client instead of a
   second `MqttSystem` with the same client id, which could evict the first; no production change.
 
+### Fixed
+- **Registration abort without community id** (tracking eda-xp 261205-mm4): a registration aborted by the grid operator
+  (ABBRUCH_ECON/ABBRUCH_ECOF) now carries the community id to the backend, so the metering point is marked rejected
+  instead of staying pending. The merge list named the ANSWER types twice and missed the two ABORT types.
+
 ## [1.6.2] – 2026-12-03
 
 ### Security
