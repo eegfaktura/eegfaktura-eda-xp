@@ -2,7 +2,7 @@ package at.energydash.stream
 
 import org.apache.pekko.Done
 import org.apache.pekko.stream.connectors.mqtt.scaladsl.MqttSource
-import org.apache.pekko.stream.connectors.mqtt.{MqttConnectionSettings, MqttMessage, MqttQoS, MqttSubscriptions}
+import org.apache.pekko.stream.connectors.mqtt.{MqttMessage, MqttQoS, MqttSubscriptions}
 import org.apache.pekko.stream.KillSwitches
 import org.apache.pekko.stream.scaladsl.Source
 import org.apache.pekko.stream.testkit.scaladsl.TestSink
@@ -22,9 +22,6 @@ import org.scalatest.wordspec.AnyWordSpecLike
 import scala.concurrent.Future
 
 class MqttRequestStreamSpec extends MqttBaseSpec with EmbeddedDb with AnyWordSpecLike {
-
-  val sourceSettings: MqttConnectionSettings = connectionSettings.withClientId(clientId = "source-spec/source")
-  val sinkSettings: MqttConnectionSettings = connectionSettings.withClientId(clientId = "source-spec/sink")
 
   private val topic = "source-spec/manualacks"
 

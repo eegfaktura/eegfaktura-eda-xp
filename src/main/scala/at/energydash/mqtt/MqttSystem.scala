@@ -2,11 +2,11 @@ package at.energydash.mqtt
 
 import org.apache.pekko.Done
 import org.apache.pekko.actor.typed.scaladsl.{ActorContext, Behaviors}
-import org.apache.pekko.actor.typed.{Behavior, SupervisorStrategy}
+import org.apache.pekko.actor.typed.{Behavior, BehaviorInterceptor, PostStop, PreRestart, Signal, SupervisorStrategy, TypedActorContext}
 import org.apache.pekko.stream.connectors.mqtt.scaladsl.{MqttFlow, MqttMessageWithAck}
 import org.apache.pekko.stream.connectors.mqtt.{MqttConnectionSettings, MqttMessage, MqttQoS, MqttSubscriptions}
 import org.apache.pekko.stream.scaladsl.{Flow, Keep, RunnableGraph, Sink, Source}
-import org.apache.pekko.stream.{ActorAttributes, BoundedSourceQueue, QueueOfferResult, Supervision}
+import org.apache.pekko.stream.{ActorAttributes, BoundedSourceQueue, KillSwitches, QueueOfferResult, Supervision, UniqueKillSwitch}
 import org.apache.pekko.util.ByteString
 import at.energydash.config.Config.MqttConfig
 import at.energydash.domain.EbMsMessage
@@ -100,18 +100,21 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
 
 
         val src = mqttStreamSource(baseTopic, connectionSettings(cfg))(context.log)
-        val ((mqttStream, subscribed), sinkResult) = src.run()
+        val (((mqttStream, subscribed), killSwitch), sinkResult) = src.run()
+        // The stream belongs to this incarnation of the actor: once it is shut down (restart, stop), what it still
+        // reports (failure, connected) is stale and must not reach the next incarnation (platform#298).
+        val shutDown = new AtomicBoolean(false)
         // add mqtt stream event handlers
         sinkResult.recover {
           case e: Throwable =>
-            context.self ! TerminatedWithError(e)
+            if (!shutDown.get) context.self ! TerminatedWithError(e)
             throw e
         }
         subscribed.map { _ =>
-          context.self ! MQTTConnected
+          if (!shutDown.get) context.self ! MQTTConnected
         }
 
-        Behaviors.receiveMessagePartial[MqttCmd] {
+        val states = Behaviors.receiveMessagePartial[MqttCmd] {
           case MQTTConnected =>
             context.log.info("mqtt client successfully connected")
             connected(mqttStream)
@@ -127,8 +130,29 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
             closeStream(mqttStream)
             terminatingOk(context)
         }
+        Behaviors.intercept(() => new StreamLifecycle(shutDown, killSwitch))(states)
       }
     }.onFailure(SupervisorStrategy.restartWithBackoff(minBackoff, maxBackoff, randomFactor = 0.2))
+  }
+
+  /**
+   * Ties the stream to the actor: on restart and on stop the stream is shut down, so its MQTT client disconnects
+   * and stops reconnecting. Without it the stream and its client outlived the actor and, with the fixed client id,
+   * knocked the next client off the broker (platform#298).
+   */
+  private final class StreamLifecycle(shutDown: AtomicBoolean, killSwitch: UniqueKillSwitch) extends BehaviorInterceptor[MqttCmd, MqttCmd] {
+    override def aroundReceive(ctx: TypedActorContext[MqttCmd], msg: MqttCmd, target: BehaviorInterceptor.ReceiveTarget[MqttCmd]): Behavior[MqttCmd] =
+      target(ctx, msg)
+
+    override def aroundSignal(ctx: TypedActorContext[MqttCmd], signal: Signal, target: BehaviorInterceptor.SignalTarget[MqttCmd]): Behavior[MqttCmd] = {
+      signal match {
+        case PreRestart | PostStop =>
+          shutDown.set(true)
+          killSwitch.shutdown()
+        case _ =>
+      }
+      target(ctx, signal)
+    }
   }
 
   /** complete() throws when the stream has already ended, e.g. failed to connect; then there is nothing to close. */
@@ -194,7 +218,7 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
   /** Events waiting for the client, e.g. while it reconnects to the broker; a full buffer refuses new ones. */
   private val BufferSize = 2000
 
-  private def mqttStreamSource(baseTopic: String, settings: MqttConnectionSettings)(implicit logger: Logger): RunnableGraph[((BoundedSourceQueue[MqttMessageCmd], Future[Done]), Future[Done])] = {
+  private def mqttStreamSource(baseTopic: String, settings: MqttConnectionSettings)(implicit logger: Logger): RunnableGraph[(((BoundedSourceQueue[MqttMessageCmd], Future[Done]), UniqueKillSwitch), Future[Done])] = {
     val mqttFlow: Flow[MqttMessageWithAck, MqttMessageWithAck, Future[Done]] =
       MqttFlow.atLeastOnceWithAck(
         settings,
@@ -224,12 +248,13 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
         s"Send MQTT Message to ${x.message.topic} [${x.message.qos.get.value}]"
       })
       .viaMat(mqttFlow)(Keep.both)
+      .viaMat(KillSwitches.single[MqttMessageWithAck])(Keep.both)
       .toMat(Sink.ignore)(Keep.both)
       .withAttributes(stratAlwaysStop)
   }
 
   private def connectionSettings(cfg: MqttConfig): MqttConnectionSettings = {
-    MqttConnectionSettings(cfg.url, "eda2mqtt-client-messages", new MemoryPersistence())
+    MqttConnectionSettings(cfg.url, cfg.clientId, new MemoryPersistence())
       .withAutomaticReconnect(true)
       .withCleanSession(false)
   }

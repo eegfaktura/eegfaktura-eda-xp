@@ -52,7 +52,7 @@ bash scripts/dev/test.sh --update-golden  # rewrite the protocol golden files, t
 ```
 
 - Everything a test talks to is a loopback stand-in started by the tests: embedded PostgreSQL (a free port per run,
-  migrated with the production migrations), embedded MQTT broker (18831), a fake Ponton messenger (a free port per run).
+  migrated with the production migrations), embedded MQTT broker (a free port per use; `SupervisorScenarioSpec` binds 18831 from `application-test.conf`, because the real `SupervisorActor` reads its broker address from `Config`), a fake Ponton messenger (a free port per run).
   **No test ever sends to a real KEP endpoint.** Configuration: `src/test/resources/application-test.conf`.
 - Files a run writes stay under `target/`; the JVM runs in `Europe/Vienna`.
 - A known defect is tested as `knownError("<id>") { … }`: the test asserts the correct behaviour, is
