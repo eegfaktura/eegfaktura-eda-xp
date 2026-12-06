@@ -8,6 +8,8 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+## [1.7.0] – 2026-12-06
+
 ### Fixed
 - **Summer-time offset in the ANFORDERUNG_PT and ANFORDERUNG_ECP time window** (tracking eda-xp 261205-mm2 #4): `DateTimeFrom` /
   `DateTimeTo` carry `+02:00` in summer; the offset was always `+01:00`, so a summer request named an instant one hour later
