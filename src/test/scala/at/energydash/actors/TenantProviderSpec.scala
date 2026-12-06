@@ -8,17 +8,13 @@ import at.energydash.domain.EbMsMessage
 import at.energydash.domain.dao.TenantConfig
 import at.energydash.domain.enums.EbMsMessageType
 import at.energydash.testsupport.TestDb
-import at.energydash.{EmailMock, EmbeddedDb}
-import org.jvnet.mock_javamail.{Mailbox, MockTransport}
+import at.energydash.EmbeddedDb
+import org.jvnet.mock_javamail.Mailbox
 import org.scalatest.wordspec.AnyWordSpecLike
 
-import javax.mail.Provider
 import scala.concurrent.duration.DurationInt
 
-class MockedSMTPProvider
-  extends Provider(Provider.Type.TRANSPORT, "mocked", classOf[MockTransport].getName, "Mock", null)
-
-class TenantProviderSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with EmbeddedDb with EmailMock {
+class TenantProviderSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with EmbeddedDb {
 
   // MAIL tenants on the mock-javamail domain (formerly seeded by the test-only migration V000.002).
   override def beforeAll(): Unit = {

@@ -1,6 +1,6 @@
 package at.energydash.interfaces
 
-import at.energydash.testsupport.{ProtocolCatalog, SoapCapture}
+import at.energydash.testsupport.{FakePonton, ProtocolCatalog, SoapCapture}
 import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import org.scalatest.wordspec.AnyWordSpecLike
 
@@ -11,7 +11,7 @@ class SoapOutSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
   "The SOAP request" should {
     "go to app.kepserver.url as text/xml with the OutboundDocument SOAPAction" in {
       val c = SoapCapture.send(row.message)
-      c.uri.toString shouldBe "http://127.0.0.1:16060/ponton/eda/webservice/outbound"
+      c.uri.toString shouldBe s"http://127.0.0.1:${FakePonton.Port}/ponton/eda/webservice/outbound"
       c.contentType should startWith ("text/xml")
       c.headers.collectFirst { case (k, v) if k.equalsIgnoreCase("SOAPAction") => v } .map(_.replace("\"", "")) shouldBe
         Some("http://xp.ponton.de/eda/v320/outboundDocument")

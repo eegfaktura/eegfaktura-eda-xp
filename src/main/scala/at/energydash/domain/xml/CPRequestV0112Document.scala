@@ -1,13 +1,11 @@
 package at.energydash.domain.xml
 
-import at.energydash.config.Config
 import at.energydash.domain.EbMsMessage
 import at.energydash.domain.eda.MessageHelper
 import cprequest.v01p12.{CPRequest, Extension}
-import ponton.`package`.{Commontypesv01p20_AddressTypeFormat, Commontypesv01p20_DocumentModeFormat, Cprequestv01p12_SchemaVersionFormat, __BooleanXMLFormat}
+import ponton.`package`.{Commontypesv01p20_DocumentModeFormat, Cprequestv01p12_SchemaVersionFormat, __BooleanXMLFormat}
 import scalaxb.Helper
 
-import java.util.Date
 
 case class CPRequestV0112Document(doc: CPRequest, message: EbMsMessage) {
 
@@ -24,18 +22,11 @@ object CPRequestV0112Document {
   def apply(message: EbMsMessage): CPRequestV0112Document = new CPRequestV0112Document(
     doc = CPRequest(
       cprequest.v01p12.MarketParticipantDirectory(
-        commontypes.v01p20.RoutingHeader(
-          commontypes.v01p20.RoutingAddress(message.sender, Map(("@AddressType", scalaxb.DataRecord[commontypes.v01p20.AddressType](commontypes.v01p20.ECNumber)))),
-          commontypes.v01p20.RoutingAddress(message.receiver, Map(("@AddressType", scalaxb.DataRecord[commontypes.v01p20.AddressType](commontypes.v01p20.ECNumber)))),
-          at.energydash.domain.eda.MessageHelper.xmlDateTime(new Date)
-        ),
+        OutboundFields.routingHeader(message),
         commontypes.v01p20.Number01,
         message.messageCode.toString,
         Map(
-          ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](Config.interfaceMode match {
-            case "SIMU" => commontypes.v01p20.SIMU
-            case _ => commontypes.v01p20.PROD
-          })),
+          ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](OutboundFields.documentMode)),
           ("@Duplicate", scalaxb.DataRecord(false)),
           ("@SchemaVersion", scalaxb.DataRecord[cprequest.v01p12.SchemaVersion](cprequest.v01p12.Number01u4612)),
         )

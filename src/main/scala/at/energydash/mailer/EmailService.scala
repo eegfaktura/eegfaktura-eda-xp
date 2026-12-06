@@ -13,12 +13,9 @@ import javax.mail.internet.InternetAddress
 import scala.concurrent.{ExecutionContext, Future}
 
 object EmailService {
-  var logger: Logger = LoggerFactory.getLogger(this.getClass)
+  val logger: Logger = LoggerFactory.getLogger(this.getClass)
 
   case class EmailModel(tenant: String, toEmail: String, subject: String, attachment: ByteString, data: EbMsMessage)
-
-  case class AdminEmailModel(tenant: String, toEmail: String, subject: String, attachement: ByteString)
-//  sealed trait Command
 
   case class SendEmailCommand(email: EmailModel, domain: String, replyTo: ActorRef[EdaCommand]) extends EmailCommand {
 
@@ -45,8 +42,4 @@ object EmailService {
       }
     }
   }
-
-//  case class SendEmailResponse(email: EbMsMessage) extends EmailCommand
-//
-//  case class SendErrorResponse(tenant: String, message: String) extends EmailCommand
 }

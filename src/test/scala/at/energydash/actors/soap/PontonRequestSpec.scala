@@ -3,9 +3,10 @@ package at.energydash.actors.soap
 import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import org.apache.pekko.actor.typed.ActorSystem
 import org.apache.pekko.http.scaladsl.model._
-import at.energydash.actors.http.{AkkaHttpClients, AkkaHttpHandler}
+import at.energydash.actors.http.{PekkoHttpClients, PekkoHttpHandler}
 import at.energydash.domain.enums.{EbMsMessageType, MeterDirectionType}
 import at.energydash.domain.{EbMsMessage, Meter}
+import at.energydash.testsupport.FakePonton
 import org.scalamock.scalatest.MockFactory
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.wordspec.AnyWordSpecLike
@@ -18,7 +19,7 @@ class PontonRequestSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike w
 
   import scala.concurrent.ExecutionContext.Implicits.global
 
-  trait MockClientHandler extends AkkaHttpHandler with AkkaHttpClients {
+  trait MockClientHandler extends PekkoHttpHandler with PekkoHttpClients {
     val mock = mockFunction[HttpRequest, Future[HttpResponse]]
 
     override def sendRequest(httpRequest: HttpRequest)(implicit actorSystem: ActorSystem[_]): Future[HttpResponse] =
@@ -30,7 +31,7 @@ class PontonRequestSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike w
       val testService = (new PontonRequest(testKit.system) with MockClientHandler)
       testService.mock
         .expects ( where {
-          (request: HttpRequest) => request.uri == Uri("http://127.0.0.1:16060/ponton/eda/webservice/outbound")
+          (request: HttpRequest) => request.uri == Uri(s"http://127.0.0.1:${FakePonton.Port}/ponton/eda/webservice/outbound")
         })
         .returning(Future.successful(HttpResponse(status=StatusCodes.OK, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, NodeSeq.Empty.toString()))))
       val edaMessage = EbMsMessage(

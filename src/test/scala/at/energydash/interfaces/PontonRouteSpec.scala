@@ -4,7 +4,7 @@ import at.energydash.actors.http.AckingPublisher
 import at.energydash.actors.MqttPublisher.{MqttCommand, MqttPublish, MqttPublishError}
 import at.energydash.actors.http.{BodySizeLimit, PontonRoute}
 import at.energydash.testsupport.KnownError.knownError
-import at.energydash.testsupport.{Fixtures, LogCapture, ProtocolCatalog}
+import at.energydash.testsupport.{Fixtures, LogCapture, NoMessage, ProtocolCatalog}
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ScalaTestWithActorTestKit, TestProbe}
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model._
@@ -52,7 +52,7 @@ class PontonRouteSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
 
     "reject malformed XML without publishing (pinned)" in {
       post("message", "<not xml").status.intValue should (be >= 400 and be < 600)
-      publisher.expectNoMessage(300.millis)
+      NoMessage.expect(publisher)
     }
 
     "answer 500 for an element outside the envelope's choice (v3 EDASendError, pinned)" in {
@@ -100,7 +100,7 @@ class PontonRouteSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
     "answer 200 without publishing" in {
       post("notification", "<Notification/>").status shouldBe StatusCodes.OK
       post("status", "<Status/>").status shouldBe StatusCodes.OK
-      publisher.expectNoMessage(300.millis)
+      NoMessage.expect(publisher)
     }
     // 261005-ca14: the body is never logged, only its size
     "log the size of the body, not its content" in {

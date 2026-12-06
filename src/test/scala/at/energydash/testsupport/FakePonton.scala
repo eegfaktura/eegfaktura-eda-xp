@@ -1,5 +1,6 @@
 package at.energydash.testsupport
 
+import at.energydash.config.Config
 import org.apache.pekko.actor.typed.ActorSystem
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model._
@@ -14,7 +15,7 @@ import scala.xml.{Elem, XML}
 
 /**
  * Stand-in for the Ponton X/P messenger on the loopback address of `app.kepserver.url` in
- * `application-test.conf` (127.0.0.1:16060). Records every request and answers by a script.
+ * `application-test.conf` (127.0.0.1, port `eda.test.ponton.port`). Records every request and answers by a script.
  * Tests never reach a real KEP endpoint.
  */
 final class FakePonton(implicit system: ActorSystem[_]) {
@@ -51,7 +52,8 @@ final class FakePonton(implicit system: ActorSystem[_]) {
 }
 
 object FakePonton {
-  val Port = 16060
+  /** The port of `app.kepserver.url` (a free one per run, build.sbt). */
+  val Port: Int = Config.config.getInt("eda.test.ponton.port")
 
   sealed trait Answer
   case object Ok extends Answer

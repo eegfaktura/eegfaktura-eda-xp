@@ -1,6 +1,7 @@
 package at.energydash.actors.http
 
 import at.energydash.actors.MqttPublisher.{MqttCommand, MqttPublish}
+import at.energydash.testsupport.NoMessage
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ScalaTestWithActorTestKit, TestProbe}
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model._
@@ -18,8 +19,6 @@ import scala.jdk.CollectionConverters._
 // A community moved to another zone: its inbound messages go unchanged to that zone's adapter
 class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
   import PontonRouteForwardSpec._
-
-  private implicit val ec: scala.concurrent.ExecutionContext = system.executionContext
 
   private val envelope = Source.fromInputStream(getClass.getResourceAsStream("/Response-Envelope.xml"), "UTF-8").mkString
   /** Same message, padded with an XML comment to more than 8 MiB (pekko's default max-to-strict-bytes). */
@@ -85,7 +84,7 @@ class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
           got.head.body shouldBe envelope
           got.head.headers.exists(h => h.is("soapaction") && h.value == soapAction.value) shouldBe true
           got.head.headers.exists(_.is(InboundForwarding.ForwardedHeader.toLowerCase)) shouldBe true
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
         }
       }
     }
@@ -96,7 +95,7 @@ class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
         withAdapter(Map("RC100181" -> target.uri), probe) { uri =>
           send(uri) shouldBe StatusCodes.InternalServerError
           target.received.size shouldBe 1
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
         }
       }
     }
@@ -106,7 +105,7 @@ class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
       withTarget(StatusCodes.NoContent, delay = 3.seconds) { target =>
         withAdapter(Map("RC100181" -> target.uri), probe) { uri =>
           send(uri) shouldBe StatusCodes.InternalServerError
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
         }
       }
     }
@@ -115,7 +114,7 @@ class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
       val probe = createTestProbe[MqttCommand]()
       withAdapter(Map("RC100181" -> Uri("http://127.0.0.1:1/pontonxp/message")), probe) { uri =>
         send(uri) shouldBe StatusCodes.InternalServerError
-        probe.expectNoMessage(300.millis)
+        NoMessage.expect(probe)
       }
     }
 
@@ -125,7 +124,7 @@ class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
         withAdapter(Map("RC100181" -> target.uri), probe) { uri =>
           send(uri, Seq(forwardedHeader)) shouldBe StatusCodes.InternalServerError
           target.received.size shouldBe 0
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
         }
       }
     }
@@ -166,7 +165,7 @@ class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
           got should have size 1
           got.head.body.length shouldBe largeEnvelope.length
           got.head.body shouldBe largeEnvelope
-          probe.expectNoMessage(300.millis)
+          NoMessage.expect(probe)
         }
       }
     }

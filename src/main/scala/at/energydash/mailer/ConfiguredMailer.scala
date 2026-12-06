@@ -20,7 +20,6 @@ object ConfiguredMailer {
     properties.putAll(mergedMap.asJava)
     // Message-ID uses this address' domain (eegfaktura.at) instead of the pod hostname (deliverability).
     properties.put("mail.from", AppConfig.adminMailFrom)
-//    println(s"Mail Properties: ${properties}")
     def authenticatorFromConfig(user: String, pass: String) = {
       new javax.mail.Authenticator() {
         override def getPasswordAuthentication() = new PasswordAuthentication(user, pass)

@@ -55,7 +55,6 @@ case class ECPartitionChangeXMLMessage(message: EbMsMessage) extends EdaXMLMessa
     .toDoc
 
   override def toScope: NamespaceBinding = scalaxb.toScope(
-//    Some("rv") -> "http://www.ebutilities.at/schemata/customerprocesses/ecmplist/01p10",
     None -> "http://www.ebutilities.at/schemata/customerprocesses/ecmplist/01p10",
     Some("ct") -> "http://www.ebutilities.at/schemata/customerprocesses/common/types/01p20",
     Some("xsi") -> "http://www.w3.org/2001/XMLSchema-instance",

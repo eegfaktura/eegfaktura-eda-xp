@@ -5,16 +5,11 @@ import org.apache.pekko.http.scaladsl.model.{Multipart, StatusCodes}
 import org.apache.pekko.http.scaladsl.server.Directives._
 import org.apache.pekko.http.scaladsl.server.Route
 import org.apache.pekko.util.Timeout
-import at.energydash.domain.EbMsMessage
 import at.energydash.service.FileService
 import org.slf4j.{Logger, LoggerFactory}
 
 import scala.concurrent.ExecutionContextExecutor
 import scala.concurrent.duration.{DurationInt, FiniteDuration}
-
-case class EcIdUpdateHttpMessage(conversationId: String, ecId: String)
-case class ConversationMessage(conversationId: String, message: EbMsMessage)
-case class ConversationMessages(conversations: Seq[ConversationMessage])
 
 class ServiceRoute(fileService: FileService, maxBodyBytes: Long)(implicit val system: ActorSystem[_]) {
 
@@ -42,27 +37,6 @@ class ServiceRoute(fileService: FileService, maxBodyBytes: Long)(implicit val sy
               }
             }
           }
-//        } ~
-//          path("conversations") {
-//            get {
-//              println("Query Conversations")
-//              val processFuture = conversationEntity.ask(ref => FindAll(ref)).mapTo[MessageStorage.MessageAllFound]
-//              onSuccess(processFuture) { res =>
-//                complete(res)
-//              }
-//            } ~
-//              post {
-//                entity(as[ConversationMessages]) { msg =>
-//                  val processFuture = Future.sequence(msg.conversations.map(m => messageStore.ask(ref => UpdateMessage(m.message, ref)).mapTo[MessageStorage.UpdateMessageResult]))
-//                  onSuccess(processFuture) {res => complete(res)}
-//                }
-//              } ~
-//              put {
-//                entity(as[EcIdUpdateHttpMessage]) { msg =>
-//                  val updateEcIdFuture = messageStore.ask(ref => UpdateEcId(msg.conversationId, msg.ecId, ref)).mapTo[MessageStorage.UpdateMessageResult]
-//                  onSuccess(updateEcIdFuture) {res => complete(res)}
-//                }
-//              }
           }
       )
     }

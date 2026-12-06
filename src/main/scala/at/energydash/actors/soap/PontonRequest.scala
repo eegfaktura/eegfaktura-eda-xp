@@ -1,7 +1,5 @@
 package at.energydash.actors.soap
 
-//import org.apache.pekko.actor.ActorSystem
-
 import org.apache.pekko.actor.typed.ActorSystem
 import at.energydash.actors.PontonService.buildMessageId
 import at.energydash.domain.EbMsMessage
@@ -23,7 +21,7 @@ trait OutboundDocument4SOAPBindings {
   lazy val targetNamespace: Option[String] = Some("http://xp.ponton.de/eda/v320")
   lazy val service: OutboundDocument4SOAPBinding = new OutboundDocument4SOAPBinding {}
 
-  def baseAddress = new java.net.URI("http://localhost/outboundDocument")
+  def baseAddress: URI
 
   trait OutboundDocument4SOAPBinding extends ponton.OutboundDocumentPort {
 
@@ -31,7 +29,7 @@ trait OutboundDocument4SOAPBindings {
       soapClient.requestResponse(scalaxb.toXML(ponton.OutboundDocument(header, message), targetNamespace, "OutboundDocument", scope),
         Nil, scope, baseAddress, "POST", Some(new java.net.URI("http://xp.ponton.de/eda/v320/outboundDocument"))).map({ case x => () })
 
-    def sendRequest(edaMessage: EbMsMessage)(implicit ec: ExecutionContext): Future[Envelope] /*Future[(scala.xml.NodeSeq, scala.xml.NodeSeq)]*/ = {
+    def sendRequest(edaMessage: EbMsMessage)(implicit ec: ExecutionContext): Future[Envelope] = {
       MessageHelper.getEdaMessageByTypeTry(edaMessage) match {
         case scala.util.Success(xmlObj) =>
           try {
@@ -46,18 +44,12 @@ trait OutboundDocument4SOAPBindings {
 
             val soapBody = scalaxb.toXML(
               ponton.OutboundDocument(header, body), targetNamespace, Some("OutboundDocument"),
-              scalaxb.toScope(scalaxb.fromScope(scope).foldRight(scalaxb.fromScope(xmlObj.toScope)) { (a, b) => a :: b }.reverse: _* /*.distinct: _**/),
+              scalaxb.toScope(scalaxb.fromScope(scope).foldRight(scalaxb.fromScope(xmlObj.toScope)) { (a, b) => a :: b }.reverse: _*),
               typeAttribute = true)
 
             val bodyRecords = soapBody.toSeq map {
               DataRecord(None, None, _)
             }
-//            val headerOption = Nil.toSeq.headOption map { _ =>
-//              Header(Nil.toSeq map {
-//                DataRecord(None, None, _)
-//              }, Map())
-//            }
-//            println(s"HeaderOptions: $headerOption")
             val envelope = Envelope(None, Body(bodyRecords, Map()), Nil, Map())
             soapClient.soapRequest(Some(envelope), scope, baseAddress, "POST", Some(new java.net.URI("http://xp.ponton.de/eda/v320/outboundDocument")))
           }
@@ -80,11 +72,7 @@ class PontonRequest(system: ActorSystem[_]) extends OutboundDocument4SOAPBinding
   override def baseAddress: URI = new java.net.URI("http://localhost:6090/pontonxp/message")
 
   override val scope: NamespaceBinding = scalaxb.toScope(
-    //    Some("cp") -> "http://www.ebutilities.at/schemata/customerprocesses/ecmplist/01p10",
-    //    Some("cp1") -> "http://www.ebutilities.at/schemata/customerprocesses/cprequest/01p12",
-    //    Some("ct") -> "http://www.ebutilities.at/schemata/customerprocesses/common/types/01p20",
     Some("oe1") -> "http://www.ebutilities.at/datenplattform/0700",
-    //    Some("oe") -> "http://xp.ponton.de/eda/v320",
     Some("tns") -> "http://xp.ponton.de/eda/v320",
     Some("xs") -> "http://www.w3.org/2001/XMLSchema",
     Some("xsi") -> "http://www.w3.org/2001/XMLSchema-instance")

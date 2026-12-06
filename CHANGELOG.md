@@ -22,6 +22,14 @@ this changelog highlights the changes relevant for overview and operations.
 - **Tests** (tracking eda-xp 261205-mm3): `RobustnessBrokerSpec` R3 sends through the graph's own MQTT client instead of a
   second `MqttSystem` with the same client id, which could evict the first; no production change.
 
+- **Code quality, full review December** (tracking eda-xp 261205-mm2-2, -5 to -9, -13 to -18, -20, -22 to -24; no change to
+  MQTT topics or payloads, EDA XML, the SOAP call to Ponton, database writes or mail handling): the outbound
+  builders share the routing header and document mode; `register` is `update`; the repository traits with one
+  implementation, the `TenantProvider` double `Try`, the second MQTT config class and unused definitions are gone;
+  the Ponton route answers through one helper; `pekko-http-circe` and the dead `repo.typesafe.com` resolver left
+  `build.sbt`. Tests: short injected MQTT restart backoff, free ports for Ponton/HTTP/gRPC, no JVM-wide mail
+  provider, one setup in `MqttRequestStreamSpec`, a marker instead of fixed "nothing published" windows.
+
 ## [1.6.2] – 2026-12-03
 
 ### Security

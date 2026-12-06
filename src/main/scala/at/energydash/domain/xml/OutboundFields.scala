@@ -11,8 +11,11 @@ import scalaxb.Helper
 import java.util.Date
 import javax.xml.datatype.XMLGregorianCalendar
 
-/** Field values shared by the CMRequest builders V01.20, V01.21 and V01.30, so an EDA rule is changed in one place. */
-private[xml] object CMRequestFields {
+/**
+ * Field values shared by the CMRequest builders V01.20, V01.21 and V01.30; the routing header and the document
+ * mode are shared by every outbound builder, so an EDA rule is changed in one place.
+ */
+private[xml] object OutboundFields {
   def routingHeader(message: EbMsMessage): RoutingHeader = RoutingHeader(
     RoutingAddress(message.sender, Map(("@AddressType", scalaxb.DataRecord[AddressType](ECNumber)))),
     RoutingAddress(message.receiver, Map(("@AddressType", scalaxb.DataRecord[AddressType](ECNumber)))),
