@@ -10,14 +10,13 @@ import at.energydash.mqtt.CommandMessage
 import io.circe.parser._
 import org.slf4j.{Logger, LoggerFactory}
 
-import scala.concurrent.Future
 import scala.concurrent.duration.{DurationInt, DurationLong, FiniteDuration}
 import scala.util.{Failure, Success, Try}
 
 class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
 
   import TenantProvider._
-  var logger: Logger = LoggerFactory.getLogger(classOf[TenantProvider])
+  val logger: Logger = LoggerFactory.getLogger(classOf[TenantProvider])
 
   def start: Behavior[EdaCommand] = Behaviors.withStash[EdaCommand](StashCapacity) { buffer => Behaviors.withTimers[EdaCommand] { timers => Behaviors.setup[EdaCommand] { context => {
 
@@ -59,40 +58,15 @@ class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
         }
       }
 
-    // Async initialization: Load tenants without blocking
-//    def initializeTenants(): Future[Try[Map[String, ActorRef[EdaCommand]]]] = {
-//      tenantConfigRepository.allActivated(Config.superviseType)
-//        .map { kepTenants =>
-//          Try {
-//            kepTenants.map(t => t.cType.toUpperCase match {
-//              case "KEP" => Some(t.tenant.toUpperCase() -> pontonMessager)
-//              case "MAIL" =>
-//                val mailWorker = context.spawn(
-//                  Behaviors.supervise(FetchMailTenantWorker(t, mqttPublisher, mailRepo))
-//                    .onFailure[Exception](SupervisorStrategy.restart),
-//                  s"worker-${t.tenant}"
-//                )
-//                Some(t.tenant.toUpperCase() -> mailWorker)
-//              case _ =>
-//                logger.warn(s"Tenant ${t.tenant} has no type definition.")
-//                None
-//            }).filter(_.isDefined).map(_.get).toMap
-//          }
-//        }
-//        .recover { case e =>
-//          logger.error(s"Failed to load tenant configuration: ${e.getMessage}", e)
-//          Failure(e)
-//        }
-//    }
-
-    def initializeTenants(): Future[Try[Seq[TenantConfig]]] = {
-      tenantConfigRepository.allActivated(Config.superviseType)
-        .map(Success(_))
-        .recover { case e =>
+    // Async initialization: load the tenants without blocking; the result arrives as InitializationSuccess or -Failure
+    def loadTenants(): Unit =
+      context.pipeToSelf(tenantConfigRepository.allActivated(Config.superviseType)) {
+        case Success(configs) =>
+          InitializationSuccess(configs)
+        case Failure(e) =>
           logger.error("Failed to load tenant configuration", e)
-          Failure(e)
-        }
-    }
+          InitializationFailure(e)
+      }
 
     // Queue for messages while initializing
     def initializing(): Behavior[EdaCommand] = {
@@ -100,15 +74,7 @@ class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
         case TenantStart =>
           logger.info(s"Start Tenant Actor for type ${Config.superviseType.getOrElse("All")}")
 
-          // Use pipeToSelf to handle async result without blocking
-          context.pipeToSelf(initializeTenants()) {
-            case Success(Success(configs)) =>
-              InitializationSuccess(configs)
-            case Success(Failure(e)) =>
-              InitializationFailure(e)
-            case Failure(e) =>
-              InitializationFailure(e)
-          }
+          loadTenants()
 
           // Return waiting behavior that queues incoming messages
           waitingForInitialization()
@@ -178,14 +144,7 @@ class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
         // The retry scheduled above: load again, keep queuing (was discarded below, the provider never left this state)
         case TenantStart =>
           logger.info("Retrying tenant initialization")
-          context.pipeToSelf(initializeTenants()) {
-            case Success(Success(configs)) =>
-              InitializationSuccess(configs)
-            case Success(Failure(e)) =>
-              InitializationFailure(e)
-            case Failure(e) =>
-              InitializationFailure(e)
-          }
+          loadTenants()
           Behaviors.same
 
         case msg: PassEdaCommand =>
@@ -304,14 +263,7 @@ class TenantProvider(mqttPublisher: ActorRef[MqttCommand]) {
           // Reinitialize if needed; the reload spawns new mail workers, so the current ones stop
           logger.warn("Restarting tenant initialization")
           tenantActors.values.foreach(shutdownWorker)
-          context.pipeToSelf(initializeTenants()) {
-            case Success(Success(updatedTenants)) =>
-              InitializationSuccess(updatedTenants)
-            case Success(Failure(e)) =>
-              InitializationFailure(e)
-            case Failure(e) =>
-              InitializationFailure(e)
-          }
+          loadTenants()
           waitingForInitialization()
 
         case msg: InitializationSuccess =>

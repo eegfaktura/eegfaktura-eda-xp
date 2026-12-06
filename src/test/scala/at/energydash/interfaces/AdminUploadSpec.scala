@@ -3,7 +3,7 @@ package at.energydash.interfaces
 import at.energydash.actors.MqttPublisher.{MqttCommand, MqttPublish}
 import at.energydash.actors.http.{BodySizeLimit, ServiceRoute}
 import at.energydash.service.FileService
-import at.energydash.testsupport.Fixtures
+import at.energydash.testsupport.{Fixtures, NoMessage}
 import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.model._
@@ -52,7 +52,7 @@ class AdminUploadSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
     }
     "fail for a body that is not XML (pinned)" in {
       upload("ANTWORT_ECON_01.10", "not xml").intValue should be >= 500
-      publisher.expectNoMessage(300.millis)
+      NoMessage.expect(publisher)
     }
     "not resolve an external entity (XXE)" in {
       val secret = Files.createTempFile("eda-xxe", ".txt")

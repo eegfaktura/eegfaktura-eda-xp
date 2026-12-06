@@ -19,5 +19,4 @@ object EbMsProcessType extends Enumeration {
     val PROCESS_EC_PRTFACT_CHANGE: EbMsProcessType.Value = Value("EC_PRTFACT_CHANGE")
     val PROCESS_MASTER_DATA: EbMsProcessType.Value = Value("MD_REQ_GN")
     val PROCESS_UNKNOWN: EbMsProcessType.Value = Value("UNKNOWN")
-//    val PROCESS_BASE_DATA: EbMsProcessType.Value = Value("EC_PODLIST")
 }

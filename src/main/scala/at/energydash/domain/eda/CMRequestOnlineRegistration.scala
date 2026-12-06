@@ -32,7 +32,6 @@ class CMRequestRegistrationOnlineXMLMessageV0210(val message: EbMsMessage) exten
   override def toDoc: cmrequest.v01p21.CMRequest = CMRequestV0121Document(message).toDoc
 
   override def toScope: NamespaceBinding = scalaxb.toScope(
-    //    Some("ns2") -> "http://www.ebutilities.at/schemata/customerconsent/cmrequest/01p20",
     None -> "http://www.ebutilities.at/schemata/customerconsent/cmrequest/01p21",
     Some("ct") -> "http://www.ebutilities.at/schemata/customerprocesses/common/types/01p20",
     Some("xsi") -> "http://www.w3.org/2001/XMLSchema-instance"
@@ -57,7 +56,6 @@ case class CMRequestRegistrationOnlineXMLMessageV0200(message: EbMsMessage) exte
   override def toDoc: cmrequest.v01p20.CMRequest = CMRequestV0120Document(message).toDoc
 
   override def toScope: NamespaceBinding = scalaxb.toScope(
-//    Some("ns2") -> "http://www.ebutilities.at/schemata/customerconsent/cmrequest/01p20",
     None -> "http://www.ebutilities.at/schemata/customerconsent/cmrequest/01p20",
     Some("ct") -> "http://www.ebutilities.at/schemata/customerprocesses/common/types/01p20",
     Some("xsi") -> "http://www.w3.org/2001/XMLSchema-instance"

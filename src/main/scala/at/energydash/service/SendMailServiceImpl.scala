@@ -2,7 +2,7 @@ package at.energydash.service
 
 import org.apache.pekko.actor.typed.{ActorSystem, Scheduler}
 import org.apache.pekko.util.{ByteString, Timeout}
-import at.energydash.admin.mail.{SendMailReply, SendMailRequest, SendMailService, SendMailWithInlineAttachmentsRequest}
+import at.energydash.admin.mail.{Attachment, SendMailReply, SendMailRequest, SendMailService, SendMailWithInlineAttachmentsRequest}
 import at.energydash.config.Config
 import at.energydash.mailer.{ConfiguredMailer, UnconfirmedDeliveryException}
 import courier.{Envelope, Mailer, Multipart}
@@ -46,16 +46,10 @@ class SendMailServiceImpl(session: Session)(implicit val system: ActorSystem[_])
         .flatMap(a =>
           if (a.contentId.isEmpty) None
           else Some(InlineAttachment(a.contentId.get, a.filename, a.mimeType, ByteString(a.content.toByteArray)))),
-      attachment = in.attachment match {
-        case Some(a) => Some(MailAttachment(a.filename, a.mimeType, ByteString(a.content.toByteArray)))
-        case None => None
-      }
+      attachment = in.attachment.map(mailAttachment)
     )
 
-    shippingInlineHtmlEmail(ConfiguredMailer.createMailerFromSession(session), inlineMail).transformWith {
-      case Success(rejected) => Future(SendMailReply(200, Some("Email sent"), rejected))
-      case Failure(exception) => Future(failureReply(exception))
-    }
+    reply(shippingInlineHtmlEmail(ConfiguredMailer.createMailerFromSession(session), inlineMail))
   }
 
   override def sendMail(in: SendMailRequest): Future[SendMailReply] = {
@@ -65,16 +59,16 @@ class SendMailServiceImpl(session: Session)(implicit val system: ActorSystem[_])
     val to = in.recipient
     val from = Config.adminMailFrom
 
-    val mailAttachment = in.attachment match {
-      case Some(a) => Some(MailAttachment(a.filename, a.mimeType, ByteString(a.content.toByteArray)))
-      case None => None
-    }
+    val adminMail = AdminMail(from, to, subject, in.body.map(b => b.toStringUtf8), in.attachment.map(mailAttachment))
+    reply(shippingEmail(ConfiguredMailer.createMailerFromSession(session), adminMail))
+  }
 
-    val adminMail = AdminMail(from, to, subject, in.body.map(b => b.toStringUtf8), mailAttachment)
-    shippingEmail(ConfiguredMailer.createMailerFromSession(session), adminMail).transformWith {
-      case Success(rejected) => Future(SendMailReply(200, Some("Email sent"), rejected))
-      case Failure(exception) => Future(failureReply(exception))
-    }
+  private def mailAttachment(a: Attachment): MailAttachment =
+    MailAttachment(a.filename, a.mimeType, ByteString(a.content.toByteArray))
+
+  private def reply(sent: Future[Seq[String]]): Future[SendMailReply] = sent.transformWith {
+    case Success(rejected) => Future(SendMailReply(200, Some("Email sent"), rejected))
+    case Failure(exception) => Future(failureReply(exception))
   }
 
   // A timeout waiting for the reply to the complete message (after ".") is answered as 202
@@ -116,7 +110,7 @@ class SendMailServiceImpl(session: Session)(implicit val system: ActorSystem[_])
     // multipart/alternative { text/plain, multipart/related { html, inline images } }
     val alternative = Multipart(subtype = "alternative").text(htmlToPlainText(email.htmlBody), Utf8).add(asBodyPart(related))
     val mailContent = email.attachment
-      .map(a => Multipart().add(asBodyPart(alternative)).attachBytes(a.content.toArray, a.filename, a.mimeType))
+      .map(a => attach(Multipart().add(asBodyPart(alternative)), a))
       .getOrElse(alternative)
 
     executeMail(mailer, MailContent(email.from, email.to, email.cc, email.subject, Some(mailContent)))(ec)
@@ -127,18 +121,22 @@ class SendMailServiceImpl(session: Session)(implicit val system: ActorSystem[_])
 
     val mailContent = (email.body, email.attachment) match {
       case (Some(html), Some(a)) =>
-        val alt = Multipart(subtype = "alternative").text(htmlToPlainText(html), Utf8).html(html, Utf8)
-        Multipart().add(asBodyPart(alt)).attachBytes(a.content.toArray, a.filename, a.mimeType)
+        attach(Multipart().add(asBodyPart(textAndHtml(html))), a)
       case (Some(html), None) =>
-        Multipart(subtype = "alternative").text(htmlToPlainText(html), Utf8).html(html, Utf8)
+        textAndHtml(html)
       case (None, Some(a)) =>
-        Multipart().attachBytes(a.content.toArray, a.filename, a.mimeType)
+        attach(Multipart(), a)
       case (None, None) =>
         Multipart()
     }
 
     executeMail(mailer, MailContent(email.from, email.to, None, email.subject, Some(mailContent)))(ex)
   }
+
+  private def attach(mp: Multipart, a: MailAttachment): Multipart = mp.attachBytes(a.content.toArray, a.filename, a.mimeType)
+
+  private def textAndHtml(html: String): Multipart =
+    Multipart(subtype = "alternative").text(htmlToPlainText(html), Utf8).html(html, Utf8)
 
   // Sends to all valid recipients and returns the rejected (invalid)
   // ones so the caller can report them in the SendMailReply — instead

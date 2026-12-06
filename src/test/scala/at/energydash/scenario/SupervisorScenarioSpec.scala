@@ -2,6 +2,7 @@ package at.energydash.scenario
 
 import at.energydash.actors.{Start, SupervisorActor}
 import at.energydash.admin.{RegisterPontonRequest, RegisterPontonServiceClient}
+import at.energydash.config.Config
 import at.energydash.testsupport.{Fixtures, ProtocolCatalog}
 import com.typesafe.config.ConfigFactory
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ActorTestKit, ScalaTestWithActorTestKit}
@@ -18,7 +19,7 @@ import scala.concurrent.duration._
 import scala.util.Try
 
 /**
- * S12: the real `SupervisorActor` on the test configuration (HTTP 16090, gRPC 19093, the companion's MQTT
+ * S12: the real `SupervisorActor` on the test configuration (HTTP and gRPC on the ports of the configuration, the companion's MQTT
  * request stream) — the wiring the scenario graph copies — fed with eegfaktura-v3's documents in a row.
  */
 class SupervisorScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with ScenarioSupport with Eventually {
@@ -33,7 +34,7 @@ class SupervisorScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
   }
   override def afterAll(): Unit = { supervisor.terminate(); Await.ready(supervisor.whenTerminated, 20.seconds); super.afterAll() }
 
-  private val base = "http://127.0.0.1:16090"
+  private val base = s"http://127.0.0.1:${Config.serverConfig.port}"
   private val process = ProtocolCatalog.codes.map(c => c.code -> c.process).toMap
 
   private def post(path: String, entity: RequestEntity): StatusCode = {
@@ -93,9 +94,9 @@ class SupervisorScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecL
         withClue(path)(res.status shouldBe StatusCodes.OK)
       }
     }
-    "answer the gRPC register call on 127.0.0.1:19093" in {
+    "answer the gRPC register call on the configured gRPC port" in {
       awaitBound()
-      val client = RegisterPontonServiceClient(GrpcClientSettings.connectToServiceAt("127.0.0.1", 19093)(system).withTls(false))(system)
+      val client = RegisterPontonServiceClient(GrpcClientSettings.connectToServiceAt("127.0.0.1", Config.grpcSrvConfig.getInt("port"))(system).withTls(false))(system)
       try {
         // the provider initialises asynchronously; the gRPC server may not be bound yet
         eventually(timeout(15.seconds), interval(300.millis)) {

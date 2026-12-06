@@ -1,6 +1,6 @@
 package at.energydash.testsupport
 
-import at.energydash.actors.http.{AkkaHttpClients, AkkaHttpHandler}
+import at.energydash.actors.http.{PekkoHttpClients, PekkoHttpHandler}
 import at.energydash.actors.soap.PontonRequest
 import at.energydash.domain.EbMsMessage
 import org.apache.pekko.actor.typed.ActorSystem
@@ -12,7 +12,7 @@ import scala.concurrent.{Await, Future}
 import scala.xml.{Elem, XML}
 
 /**
- * Runs the production `PontonRequest` with its HTTP seam (`AkkaHttpHandler.sendRequest`) replaced, so the
+ * Runs the production `PontonRequest` with its HTTP seam (`PekkoHttpHandler.sendRequest`) replaced, so the
  * SOAP request is captured exactly as it would go to Ponton — nothing leaves the JVM.
  */
 object SoapCapture {
@@ -27,7 +27,7 @@ object SoapCapture {
 
   def send(message: EbMsMessage)(implicit system: ActorSystem[_]): Captured = {
     val seen = new AtomicReference[Captured]()
-    trait Capturing extends AkkaHttpHandler with AkkaHttpClients {
+    trait Capturing extends PekkoHttpHandler with PekkoHttpClients {
       override def sendRequest(r: HttpRequest)(implicit as: ActorSystem[_]): Future[HttpResponse] = {
         val body = r.entity match {
           case s: HttpEntity.Strict => s.data.utf8String

@@ -20,7 +20,7 @@ object SupervisorActor {
   val logger: Logger = LoggerFactory.getLogger(this.getClass)
 
   private def startHttpServer(routes: Route)(implicit system: ActorSystem[_]): Unit = {
-    // Akka HTTP still needs a classic ActorSystem to start
+    // Pekko HTTP still needs a classic ActorSystem to start
     import system.executionContext
 
     val serverConfig = Config.serverConfig
@@ -67,7 +67,7 @@ object SupervisorActor {
 
       val ebMsAggregator = ctx.spawn(EbMsAggregator(conversationEntity), name = "ebMsAggregator")
 
-      val mqttSystem = ctx.spawn(MqttSystem(Config.getMqttConfig()), name = "mqtt-system")
+      val mqttSystem = ctx.spawn(MqttSystem(Config.getMqttConfig), name = "mqtt-system")
       val mqttPublisher = ctx.spawn(MqttPublisher(mqttSystem, ebMsAggregator), name = "mqtt-publisher")
 
       val messageTransformer = ctx.spawn(PrepareMessageActor(PrepareMessageActor.seqFloor(Config.config)), "message-transformer")

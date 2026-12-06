@@ -20,7 +20,7 @@ import scala.concurrent.duration._
 class MqttOutSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
   private val broker = TestBroker.start()
   private val recorder = new MqttRecorder("eda/response/#")
-  private val mqtt: ActorRef[MqttCmd] = spawn(MqttSystem(Config.getMqttConfig()))
+  private val mqtt: ActorRef[MqttCmd] = spawn(MqttSystem(Config.getMqttConfig))
 
   override def afterAll(): Unit = { recorder.close(); super.afterAll(); broker.stopServer() }
 

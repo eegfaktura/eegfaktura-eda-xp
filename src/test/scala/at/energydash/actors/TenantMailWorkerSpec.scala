@@ -5,13 +5,13 @@ import at.energydash.actors.MqttPublisher.MqttCommand
 import at.energydash.domain.EbMsMessage
 import at.energydash.domain.dao.{Db, SlickEmailOutboxRepository, TenantConfig}
 import at.energydash.domain.enums.EbMsMessageType
-import at.energydash.{EmailMock, EmbeddedDb}
+import at.energydash.EmbeddedDb
 import org.scalatest.BeforeAndAfter
 import org.scalatest.wordspec.AnyWordSpecLike
 
 import scala.concurrent.duration.DurationInt
 
-class TenantMailWorkerSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with BeforeAndAfter with EmbeddedDb with EmailMock {
+class TenantMailWorkerSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with BeforeAndAfter with EmbeddedDb {
   import scala.concurrent.ExecutionContext.Implicits.global
 
   val dbConfig = Db.config

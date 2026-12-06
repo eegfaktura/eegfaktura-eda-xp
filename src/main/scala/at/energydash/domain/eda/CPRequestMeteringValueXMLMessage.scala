@@ -37,7 +37,6 @@ case class CPRequestMeteringValueXMLMessage(message: EbMsMessage) extends EdaXML
     })).toDoc
 
   override def toScope: NamespaceBinding = scalaxb.toScope(
-//    Some("cp") -> "http://www.ebutilities.at/schemata/customerprocesses/cprequest/01p12",
     None -> "http://www.ebutilities.at/schemata/customerprocesses/cprequest/01p12",
     Some("ct") -> "http://www.ebutilities.at/schemata/customerprocesses/common/types/01p20",
     Some("xsi") -> "http://www.w3.org/2001/XMLSchema-instance",

@@ -36,7 +36,7 @@ class PontonRoute(mqttPublisher: ActorRef[MqttCommand],
   implicit val scheduler: Scheduler = system.scheduler
   implicit val ec: ExecutionContext = system.executionContext
 
-  var logger: Logger = LoggerFactory.getLogger(this.getClass)
+  val logger: Logger = LoggerFactory.getLogger(this.getClass)
 
   /** pekko.http.server.request-timeout; None when `infinite` (a valid value without a Duration). */
   private val requestTimeout: Option[FiniteDuration] =
@@ -134,7 +134,7 @@ class PontonRoute(mqttPublisher: ActorRef[MqttCommand],
             case Failure(ex) =>
               val ms = (System.nanoTime() - started) / 1000000
               withContext(context)(logger.error(s"Inbound message (conversation ${x.conversationId}, message code ${x.messageCode}) not handed to MQTT after $ms ms; Ponton will redeliver", ex))
-              complete(HttpResponse(StatusCodes.InternalServerError, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
+              complete(emptyXml(StatusCodes.InternalServerError))
           }
         case Failure(ex) => withContext(context) {
           logSize(size, "not parsed")
@@ -145,53 +145,36 @@ class PontonRoute(mqttPublisher: ActorRef[MqttCommand],
           // scalaxb's message holds the document: the encoder masks it in error.message and the stack (261005-ca14)
           logger.error("Error while parsing message from edaAdapter", ex)
           mqttPublisher ! MqttPublishError("NotSpecified", ex.getMessage)
-          complete(HttpResponse(StatusCodes.InternalServerError, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
+          complete(emptyXml(StatusCodes.InternalServerError))
         }
       }
     }
   }
 
+  private def emptyXml(status: StatusCode): HttpResponse =
+    HttpResponse(status, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, ""))
+
+  /** Ponton's notification and status calls: read the body, log its size, acknowledge. */
+  private def acknowledge(what: String): Route =
+    post {
+      extractRequest { request =>
+        onComplete(request.entity.toStrict(1 second)) {
+          case Success(d) =>
+            logger.info(s"$what from EDA received (${d.data.length} bytes)")
+            complete(emptyXml(StatusCodes.OK))
+          case Failure(f) =>
+            logger.error(s"$what from EDA not read", f)
+            complete(emptyXml(StatusCodes.BadRequest))
+        }
+      }
+    }
+
   val pontonRoutes: Route = pathPrefix("pontonxp") {
     // inside the prefix: the routes are bound together with adminRoutes, which has its own limit
     bodyLimit.directive {
       concat(
-        path("notification") {
-          post {
-            extractRequest { request =>
-              onComplete(Future {
-//                println("Notification")
-//                println(request.headers)
-              }.flatMap(_=>request.entity.toStrict(1 second))) {
-                case Success(d) =>
-//                  println(d.data.utf8String)
-                  logger.info(s"Notification from EDA received (${d.data.length} bytes)")
-                  complete(HttpResponse(StatusCodes.OK, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
-                case Failure(f) =>
-                  logger.error("Notification from EDA not read", f)
-                  complete(HttpResponse(StatusCodes.BadRequest, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
-              }
-            }
-          }
-        } ~
-        path("status") {
-          post {
-            extractRequest { request =>
-              onComplete {
-//                  println("Status")
-//                  println(request.headers)
-                request.entity.toStrict(1 second)
-              } {
-                case Success(d) =>
-//                    println(d.data.utf8String)
-                  logger.info(s"Status from EDA received (${d.data.length} bytes)")
-                  complete(HttpResponse(StatusCodes.OK, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
-                case Failure(e) =>
-                  logger.error("Status from EDA not read", e)
-                  complete(HttpResponse(StatusCodes.BadRequest, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
-              }
-            }
-          }
-        } ~
+        path("notification")(acknowledge("Notification")) ~
+        path("status")(acknowledge("Status")) ~
         path("message") {
           post {
             if (forwardTargets.isEmpty)
@@ -216,7 +199,7 @@ class PontonRoute(mqttPublisher: ActorRef[MqttCommand],
                       case InboundForwarding.Loop(rc, target) =>
                         context.foreach(_.tenant = Some(rc))
                         withContext(context)(logger.error(s"Inbound message for $rc arrived already forwarded, but $rc is forwarded again to $target here; refusing it to avoid a loop"))
-                        complete(HttpResponse(StatusCodes.InternalServerError, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
+                        complete(emptyXml(StatusCodes.InternalServerError))
                       case InboundForwarding.Forward(rc, target) =>
                         context.foreach(_.tenant = Some(rc))
                         withContext(context)(logSize(size, s"forwarded for $rc"))
@@ -231,13 +214,13 @@ class PontonRoute(mqttPublisher: ActorRef[MqttCommand],
                               complete(HttpResponse(StatusCodes.NoContent))
                             case Success(StatusCodes.ContentTooLarge) =>
                               logger.error(s"Inbound message for $rc (${size.fold("size unknown")(b => s"$b bytes")}) refused as too large by $target: its app.max-body-size is below this zone's ($maxBodyBytes bytes); raise it there. Ponton will redeliver")
-                              complete(HttpResponse(StatusCodes.InternalServerError, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
+                              complete(emptyXml(StatusCodes.InternalServerError))
                             case Success(status) =>
                               logger.error(s"Inbound message for $rc not accepted by $target: $status in $ms ms; Ponton will redeliver")
-                              complete(HttpResponse(StatusCodes.InternalServerError, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
+                              complete(emptyXml(StatusCodes.InternalServerError))
                             case Failure(ex) =>
                               logger.error(s"Inbound message for $rc could not be forwarded to $target after $ms ms; Ponton will redeliver", ex)
-                              complete(HttpResponse(StatusCodes.InternalServerError, entity = HttpEntity(ContentTypes.`text/xml(UTF-8)`, "")))
+                              complete(emptyXml(StatusCodes.InternalServerError))
                           } }
                         }
                     }
