@@ -1,6 +1,5 @@
 package at.energydash.interfaces
 
-import at.energydash.config.Config
 import at.energydash.domain.EbMsMessage
 import at.energydash.domain.enums.EbMsMessageType
 import at.energydash.mqtt.MqttProtocol.{EdaEventReceived, EdaInboundMessage, EdaMessageCommand, MqttCmd}
@@ -20,9 +19,9 @@ import scala.concurrent.duration._
 class MqttOutSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
   private val broker = TestBroker.start()
   private val recorder = new MqttRecorder("eda/response/#")
-  private val mqtt: ActorRef[MqttCmd] = spawn(MqttSystem(Config.getMqttConfig))
+  private val mqtt: ActorRef[MqttCmd] = spawn(MqttSystem(TestBroker.mqttConfig))
 
-  override def afterAll(): Unit = { recorder.close(); super.afterAll(); broker.stopServer() }
+  override def afterAll(): Unit = { recorder.close(); super.afterAll(); TestBroker.stop(broker) }
 
   /** MqttSystem drops events until it is connected — send until the first one arrives. */
   private def sendUntilReceived(cmd: MqttCmd): recorder.Received =

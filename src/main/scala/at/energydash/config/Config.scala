@@ -8,9 +8,13 @@ object Config {
   import scala.jdk.CollectionConverters._
 
   /** The one MQTT broker: the publishing system (`baseName`) and the request stream (`subTopic`, `consumerId`). */
-  case class MqttConfig(host: String, port: Int, baseName: String, subTopic: String, consumerId: String) {
+  case class MqttConfig(host: String, port: Int, baseName: String, subTopic: String, consumerId: String,
+                        clientId: String = DefaultClientId) {
     def url: String = s"tcp://$host:$port"
   }
+
+  /** MQTT client id of the publishing system. Production keeps this one; tests give each instance its own, since the broker drops a client when a second one connects with the same id. */
+  val DefaultClientId = "eda2mqtt-client-messages"
 
   case class ServerConfig(host: String, port: Int)
 

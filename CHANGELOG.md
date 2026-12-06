@@ -11,6 +11,15 @@ this changelog highlights the changes relevant for overview and operations.
 ## [1.7.0] – 2026-12-06
 
 ### Fixed
+- **MQTT stream ends with its actor; flaky tests stabilised** (platform#298, tracking eda-xp 261203-mm1 / 261205-mm3): the
+  stream of `MqttSystem` and its Paho client outlived the actor when it was stopped or restarted, kept reconnecting under the
+  fixed client id `eda2mqtt-client-messages` and, with the broker dropping the older client of an id, knocked other clients
+  off every ~1.3 s. The left-over clients came from stopping and restarting `MqttSystem` in the tests; in production the
+  actor restarts only after its stream has failed, and that client is already gone. In production only two things change:
+  the stream is ended when the actor stops (shutdown), and the client id is a parameter of `MqttConfig` (default
+  unchanged). Unchanged: restart backoff, topics, QoS and session settings.
+  Tests: every `MqttSystem` has its own client id, the test broker takes a free port per use and fails a spec when a
+  client id connects while its session is still open (takeover guard); new `MqttSystemLifecycleSpec`.
 - **Summer-time offset in the ANFORDERUNG_PT and ANFORDERUNG_ECP time window** (tracking eda-xp 261205-mm2 #4): `DateTimeFrom` /
   `DateTimeTo` carry `+02:00` in summer; the offset was always `+01:00`, so a summer request named an instant one hour later
   than intended. The date and time text is unchanged and winter requests are unchanged (seconds are now always `00`, as
