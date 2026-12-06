@@ -106,6 +106,18 @@ object MessageHelper {
   def toXmlDateTime(calendar: GregorianCalendar): javax.xml.datatype.XMLGregorianCalendar =
     javax.xml.datatype.DatatypeFactory.newInstance().newXMLGregorianCalendar(calendar)
 
+  /**
+   * The Europe/Vienna wall time of an instant, to the minute, with the real offset (+02:00 in summer,
+   * +01:00 in winter). ct:DateTimeU (CPCommonTypes_01p20.xsd) requires seconds 00 and no fraction, which
+   * [[xmlDateTime]] would write as ".000".
+   */
+  def viennaMinute(date: Date): javax.xml.datatype.XMLGregorianCalendar = {
+    val t = date.toInstant.atZone(ZoneId.of("Europe/Vienna"))
+    javax.xml.datatype.DatatypeFactory.newInstance().newXMLGregorianCalendar(
+      t.getYear, t.getMonthValue, t.getDayOfMonth, t.getHour, t.getMinute, 0,
+      javax.xml.datatype.DatatypeConstants.FIELD_UNDEFINED, t.getOffset.getTotalSeconds / 60)
+  }
+
   def xmlDateTime(date: Date): javax.xml.datatype.XMLGregorianCalendar = toXmlDateTime(buildCalendar(date))
 
   def buildCalendar(date: Date): GregorianCalendar = {

@@ -8,6 +8,12 @@ this changelog highlights the changes relevant for overview and operations.
 
 ## [Unreleased]
 
+### Fixed
+- **Summer-time offset in the ANFORDERUNG_PT and ANFORDERUNG_ECP time window** (tracking eda-xp 261205-mm2 #4): `DateTimeFrom` /
+  `DateTimeTo` carry `+02:00` in summer; the offset was always `+01:00`, so a summer request named an instant one hour later
+  than intended. The date and time text is unchanged and winter requests are unchanged (seconds are now always `00`, as
+  `ct:DateTimeU` requires). Visible to grid operators.
+
 ### Changed
 - **Test mode off in the bundled configuration** (tracking eda-xp 261205-mm2 #12): the built-in `application.conf` no longer has
   `epmsmail.mail.test.enable = true` but `false`, as in `reference.conf`; without it every outbound mail went to the test

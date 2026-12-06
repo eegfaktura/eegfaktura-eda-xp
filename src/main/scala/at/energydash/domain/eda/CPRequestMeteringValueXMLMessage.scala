@@ -3,9 +3,8 @@ package at.energydash.domain.eda
 import at.energydash.domain.EbMsMessage
 import at.energydash.domain.xml.CPRequestV0112Document
 import ponton.`package`.Cprequestv01p12_CPRequestFormat
-import scalaxb.{CanWriteXML, Helper}
+import scalaxb.CanWriteXML
 
-import java.util.{Calendar, TimeZone}
 import scala.util.Try
 import scala.xml.{NamespaceBinding, Node}
 
@@ -17,8 +16,6 @@ case class CPRequestMeteringValue(message: EbMsMessage) extends EdaMessage {
 }
 
 case class CPRequestMeteringValueXMLMessage(message: EbMsMessage) extends EdaXMLMessage[cprequest.v01p12.CPRequest] {
-  import java.util.GregorianCalendar
-
   override implicit val edaTypeCanWrite: CanWriteXML[cprequest.v01p12.CPRequest] = Cprequestv01p12_CPRequestFormat
   override def rootNodeLabel: Some[String] = Some("CPRequest")
 
@@ -27,12 +24,9 @@ case class CPRequestMeteringValueXMLMessage(message: EbMsMessage) extends EdaXML
 
   def toDoc:cprequest.v01p12.CPRequest = CPRequestV0112Document(message)
     .withExtension(message.timeline.map(t => {
-      val tz = TimeZone.getTimeZone("Europe/Vienna")
-      val from = new GregorianCalendar(tz);from.setTime(t.from);from.set(Calendar.MILLISECOND, 0)
-      val to = new GregorianCalendar(tz);to.setTime(t.to);to.set(Calendar.MILLISECOND, 0)
       cprequest.v01p12.Extension(
-        DateTimeFrom = Some(Helper.toCalendar(from)),
-        DateTimeTo = Some(Helper.toCalendar(to)),
+        DateTimeFrom = Some(MessageHelper.viennaMinute(t.from)),
+        DateTimeTo = Some(MessageHelper.viennaMinute(t.to)),
         AssumptionOfCosts = false)
     })).toDoc
 
