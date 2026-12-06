@@ -26,7 +26,7 @@ object ConversationEntity {
 
   final case class MergeError(error: String) extends EdaCommand
 
-  /** Answers of a registration (online and offline); they carry no community id of their own. */
+  /** Answers of a registration (online and offline); the ecId of the stored request wins. */
   val RegistrationAnswers: Set[EbMsMessageType.Value] = Set(
     EbMsMessageType.ONLINE_REG_ANSWER, EbMsMessageType.ONLINE_REG_ABORT, EbMsMessageType.ONLINE_REG_REJECTION,
     EbMsMessageType.ONLINE_REG_APPROVAL, EbMsMessageType.ONLINE_REG_COMPLETION,
