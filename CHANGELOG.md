@@ -9,6 +9,9 @@ this changelog highlights the changes relevant for overview and operations.
 ## [Unreleased]
 
 ### Changed
+- **CI: the sbt cache also holds the unit job's classpath.** Under coverage scoverage's `scala-xml` 2.4.0 evicts the
+  project's 2.3.0, so the cache the full suite saves lacked the 2.3.0 jar and every unit run fetched it from Maven
+  Central (HTTP 429 on 2026-12-06). The full suite now runs `update` without coverage first.
 - **CI: only the full test suite saves the sbt cache** (platform#298). The unit and the full job shared
   setup-java's sbt cache, and the job that finished first saved it; when that was the unit job the coverage packages
   were missing, and every full run fetched them again from Maven Central (HTTP 429 turned a run red before any test).
