@@ -109,7 +109,8 @@ object MessageHelper {
   /**
    * The Europe/Vienna wall time of an instant, to the minute, with the real offset (+02:00 in summer,
    * +01:00 in winter). ct:DateTimeU (CPCommonTypes_01p20.xsd) requires seconds 00 and no fraction, which
-   * [[xmlDateTime]] would write as ".000".
+   * [[xmlDateTime]] would write as ".000". Seconds and milliseconds are dropped, not rounded: callers pass whole
+   * minutes (the backend sends 00:00 / 23:45).
    */
   def viennaMinute(date: Date): javax.xml.datatype.XMLGregorianCalendar = {
     val t = date.toInstant.atZone(ZoneId.of("Europe/Vienna"))
