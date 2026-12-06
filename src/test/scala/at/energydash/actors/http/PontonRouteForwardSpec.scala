@@ -20,8 +20,6 @@ import scala.jdk.CollectionConverters._
 class PontonRouteForwardSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
   import PontonRouteForwardSpec._
 
-  private implicit val ec: scala.concurrent.ExecutionContext = system.executionContext
-
   private val envelope = Source.fromInputStream(getClass.getResourceAsStream("/Response-Envelope.xml"), "UTF-8").mkString
   /** Same message, padded with an XML comment to more than 8 MiB (pekko's default max-to-strict-bytes). */
   private lazy val largeEnvelope = envelope.replace("</SOAP-ENV:Envelope>", "<!--" + ("x" * (9 * 1024 * 1024)) + "--></SOAP-ENV:Envelope>")
