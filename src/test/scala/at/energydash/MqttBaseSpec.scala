@@ -15,7 +15,8 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 trait MqttBaseSpec extends ScalaTestWithActorTestKit {
   import MqttSourceSpec._
 
-  val connectionSettings = MqttConnectionSettings(
+  /** A def: the broker's port is claimed per use of `TestBroker`, not once per spec instance. */
+  def connectionSettings = MqttConnectionSettings(
     TestBroker.Url,
     "test-client",
     new MemoryPersistence
@@ -33,12 +34,13 @@ trait MqttBaseSpec extends ScalaTestWithActorTestKit {
   def withBroker(subscriptions: Map[String, Int], serverAuth: Option[(String, String)] = None)(test: FixtureParam => Any) = {
     val mat: Materializer = Materializer(system)
 
-    val settings = MqttSourceSettings(
-      connectionSettings,
-      subscriptions
-    )
-
-    TestBroker.withBroker(mqttServer => test(FixtureParam(settings, mqttServer, system, mat)))
+    TestBroker.withBroker { mqttServer =>
+      val settings = MqttSourceSettings(
+        connectionSettings,
+        subscriptions
+      )
+      test(FixtureParam(settings, mqttServer, system, mat))
+    }
   }
 
 

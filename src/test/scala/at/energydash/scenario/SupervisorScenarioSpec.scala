@@ -3,7 +3,7 @@ package at.energydash.scenario
 import at.energydash.actors.{Start, SupervisorActor}
 import at.energydash.admin.{RegisterPontonRequest, RegisterPontonServiceClient}
 import at.energydash.config.Config
-import at.energydash.testsupport.{Fixtures, ProtocolCatalog}
+import at.energydash.testsupport.{Fixtures, ProtocolCatalog, TestBroker}
 import com.typesafe.config.ConfigFactory
 import org.apache.pekko.actor.testkit.typed.scaladsl.{ActorTestKit, ScalaTestWithActorTestKit}
 import org.apache.pekko.actor.typed.ActorSystem
@@ -23,6 +23,9 @@ import scala.util.Try
  * request stream) — the wiring the scenario graph copies — fed with eegfaktura-v3's documents in a row.
  */
 class SupervisorScenarioSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike with ScenarioSupport with Eventually {
+  // the real SupervisorActor connects to the broker address of the configuration, not to a free port
+  override lazy val broker = TestBroker.startOn(Config.getMqttConfig.port)
+
   private lazy val supervisor: ActorSystem[Any] = {
     broker; mqtt; ponton
     val journal = java.nio.file.Files.createDirectories(java.nio.file.Paths.get(s"target/test-storage/s12-${System.nanoTime()}/journal"))

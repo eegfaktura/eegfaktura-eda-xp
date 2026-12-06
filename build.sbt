@@ -134,7 +134,7 @@ lazy val testSettings = Seq(
     s"-Djava.io.tmpdir=${(ThisBuild / baseDirectory).value / "target" / "test-tmp"}",
     s"-Deda.test.storage=${(ThisBuild / baseDirectory).value / "target" / "test-storage"}",
     // embedded PostgreSQL, fake Ponton, HTTP and gRPC server on free ports per run: a server left over by a
-    // killed run cannot collide (XP-CQ-37, 261205-mm2-22). The MQTT broker keeps 18831 (scripts/dev/ci-monitor.sh).
+    // killed run cannot collide (XP-CQ-37, 261205-mm2-22). The MQTT broker (TestBroker) takes a free port per use, too (platform#298).
     s"-Deda.test.db.port=${testPorts(0)}",
     s"-Deda.test.ponton.port=${testPorts(1)}",
     s"-Deda.test.http.port=${testPorts(2)}",
