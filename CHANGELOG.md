@@ -36,6 +36,16 @@ this changelog highlights the changes relevant for overview and operations.
   `build.sbt`. Tests: short injected MQTT restart backoff, free ports for Ponton/HTTP/gRPC, no JVM-wide mail
   provider, one setup in `MqttRequestStreamSpec`, a marker instead of fixed "nothing published" windows.
 
+### Fixed
+- **Registration abort without community id** (tracking eda-xp 261205-mm4, with eegfaktura-backend#191): a registration aborted by the grid operator (ABBRUCH_ECON/ABBRUCH_ECOF) now carries
+  the community id to the backend, also when the stored conversation is missing (fallback from `base.eeg`). The merge list
+  named the ANSWER types twice and missed the two ABORT types; one shared set of the registration answer types now
+  serves the merge and the ecId fallback. Setting the metering point to rejected needs the backend change; deploy the
+  backend first or together. Before that, an abort with community id only adds a history entry.
+  Metering points that are already stuck in PENDING from earlier aborts are not corrected automatically. For a GEA whose
+  tenants all carry a suffix (`GCxxxxxx-00n`), the ecId comes only from the stored registration conversation; the
+  fallback by receiver RC number finds no community, the same as for the other answer types.
+
 ## [1.6.2] – 2026-12-03
 
 ### Security

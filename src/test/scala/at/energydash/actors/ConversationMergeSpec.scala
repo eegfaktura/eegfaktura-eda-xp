@@ -39,14 +39,22 @@ class ConversationMergeSpec extends AnyWordSpec with Matchers {
       }
     }
     "take the stored ecId for registration answers and the metering-point list, if there is one" in {
-      Seq(ONLINE_REG_ANSWER, ONLINE_REG_REJECTION, ONLINE_REG_APPROVAL, ONLINE_REG_COMPLETION, OFFLINE_REG_ANSWER,
-        OFFLINE_REG_REJECTION, OFFLINE_REG_APPROVAL, OFFLINE_REG_COMPLETION, ZP_LIST_RESPONSE).foreach { c =>
+      Seq(ONLINE_REG_ANSWER, ONLINE_REG_ABORT, ONLINE_REG_REJECTION, ONLINE_REG_APPROVAL, ONLINE_REG_COMPLETION, OFFLINE_REG_ANSWER,
+        OFFLINE_REG_ABORT, OFFLINE_REG_REJECTION, OFFLINE_REG_APPROVAL, OFFLINE_REG_COMPLETION, ZP_LIST_RESPONSE).foreach { c =>
         mergeEbmsMessage(Some(stored), answer(c)).ecId shouldBe Some("EC-STORED")
         mergeEbmsMessage(Some(stored.copy(ecId = None)), answer(c)).ecId shouldBe Some("EC-ANSWER")
       }
     }
+    "give a registration abort, which carries no ecId, the stored one and leave it unchanged without" in {
+      Seq(ONLINE_REG_ABORT, OFFLINE_REG_ABORT).foreach { c =>
+        val abort = answer(c).copy(ecId = None)
+        mergeEbmsMessage(Some(stored), abort).ecId shouldBe Some("EC-STORED")
+        mergeEbmsMessage(Some(stored.copy(ecId = None)), abort) shouldBe abort
+        mergeEbmsMessage(None, abort) shouldBe abort
+      }
+    }
     "leave every other message unchanged, also without a stored request" in {
-      Seq(ENERGY_FILE_RESPONSE, ONLINE_REG_ABORT, EDA_MSG_AUFHEBUNG_CCMI, ZP_LIST_REJECTION).foreach { c =>
+      Seq(ENERGY_FILE_RESPONSE, EDA_MSG_AUFHEBUNG_CCMI, ZP_LIST_REJECTION).foreach { c =>
         mergeEbmsMessage(Some(stored), answer(c)) shouldBe answer(c)
       }
       mergeEbmsMessage(None, answer(ZP_LIST_RESPONSE)) shouldBe answer(ZP_LIST_RESPONSE)
