@@ -39,11 +39,11 @@ object CMRevokeV0110Document {
     val reason = RevokeReason(message)
     new CMRevokeV0110Document(CMRevoke(
       MarketParticipantDirectory = cmrevoke.v01p10.MarketParticipantDirectory(
-        RoutingHeader = CMRequestFields.routingHeader(message),
+        RoutingHeader = OutboundFields.routingHeader(message),
         Sector = Number01,
         MessageCode = message.messageCode.toString,
         attributes = Map(
-          ("@DocumentMode", scalaxb.DataRecord[DocumentMode](CMRequestFields.documentMode)),
+          ("@DocumentMode", scalaxb.DataRecord[DocumentMode](OutboundFields.documentMode)),
           ("@Duplicate", scalaxb.DataRecord(false)),
           ("@SchemaVersion", scalaxb.DataRecord[SchemaVersion](Number01u4610)),
         )

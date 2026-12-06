@@ -36,11 +36,11 @@ object CMRevokeV0100Document {
 
   def apply(message: EbMsMessage): CMRevokeV0100Document = new CMRevokeV0100Document(v01p00.CMRevoke(
     MarketParticipantDirectory = v01p00.MarketParticipantDirectory(
-      RoutingHeader = CMRequestFields.routingHeader(message),
+      RoutingHeader = OutboundFields.routingHeader(message),
       Sector = Number01,
       MessageCode = v01p00.MessageCode.fromString(message.messageCode.toString, TopScope),
       attributes = Map(
-        ("@DocumentMode", scalaxb.DataRecord[DocumentMode](CMRequestFields.documentMode)),
+        ("@DocumentMode", scalaxb.DataRecord[DocumentMode](OutboundFields.documentMode)),
         ("@Duplicate", scalaxb.DataRecord(false)),
         ("@SchemaVersion", scalaxb.DataRecord[v01p00.SchemaVersion](v01p00.Number01u4600)),
       )

@@ -86,11 +86,11 @@ object ECMPListV0110Document {
   def apply(message: EbMsMessage): ECMPListV0110Document = new ECMPListV0110Document(
     doc = ecmplist.v01p10.ECMPList(
       MarketParticipantDirectory=ecmplist.v01p10.MarketParticipantDirectory(
-      RoutingHeader=CMRequestFields.routingHeader(message),
+      RoutingHeader=OutboundFields.routingHeader(message),
       Sector=commontypes.v01p20.Number01,
       MessageCode=message.messageCode.toString,
       attributes=Map(
-        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](CMRequestFields.documentMode)),
+        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](OutboundFields.documentMode)),
         ("@Duplicate", scalaxb.DataRecord(false)),
         ("@SchemaVersion", scalaxb.DataRecord[ecmplist.v01p10.SchemaVersion](ecmplist.v01p10.Number01u4610)),
       )

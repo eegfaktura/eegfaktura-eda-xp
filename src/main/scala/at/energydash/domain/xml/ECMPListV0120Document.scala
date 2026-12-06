@@ -75,11 +75,11 @@ object ECMPListV0120Document {
    */
   def forPartitionChange(message: EbMsMessage): ecmplist.v01p20.ECMPList = ecmplist.v01p20.ECMPList(
     MarketParticipantDirectory = ecmplist.v01p20.MarketParticipantDirectory(
-      RoutingHeader = CMRequestFields.routingHeader(message),
+      RoutingHeader = OutboundFields.routingHeader(message),
       Sector = commontypes.v01p20.Number01,
       MessageCode = message.messageCode.toString,
       attributes = Map(
-        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](CMRequestFields.documentMode)),
+        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](OutboundFields.documentMode)),
         ("@Duplicate", scalaxb.DataRecord(false)),
         ("@SchemaVersion", scalaxb.DataRecord[ecmplist.v01p20.SchemaVersion](ecmplist.v01p20.Number01u4620)),
       )

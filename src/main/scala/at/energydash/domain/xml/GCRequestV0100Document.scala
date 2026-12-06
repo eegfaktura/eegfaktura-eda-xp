@@ -17,11 +17,11 @@ object GCRequestV0100Document {
   def apply(message: EbMsMessage):GCRequestV0100Document = new GCRequestV0100Document(
     doc = GCRequest(
       MarketParticipantDirectory = MarketParticipantDirectory(
-        RoutingHeader = CMRequestFields.routingHeader(message),
+        RoutingHeader = OutboundFields.routingHeader(message),
         Sector = commontypes.v01p20.Number01,
         MessageCode = MessageCode.fromString(message.messageCode.toString, TopScope),
         attributes = Map(
-          ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](CMRequestFields.documentMode)),
+          ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](OutboundFields.documentMode)),
           ("@Duplicate", scalaxb.DataRecord(false)),
           ("@SchemaVersion", scalaxb.DataRecord[gcrequest.v01p00.SchemaVersion](gcrequest.v01p00.Number01u4600)),
         )

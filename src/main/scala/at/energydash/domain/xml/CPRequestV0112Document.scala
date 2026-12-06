@@ -22,11 +22,11 @@ object CPRequestV0112Document {
   def apply(message: EbMsMessage): CPRequestV0112Document = new CPRequestV0112Document(
     doc = CPRequest(
       cprequest.v01p12.MarketParticipantDirectory(
-        CMRequestFields.routingHeader(message),
+        OutboundFields.routingHeader(message),
         commontypes.v01p20.Number01,
         message.messageCode.toString,
         Map(
-          ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](CMRequestFields.documentMode)),
+          ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](OutboundFields.documentMode)),
           ("@Duplicate", scalaxb.DataRecord(false)),
           ("@SchemaVersion", scalaxb.DataRecord[cprequest.v01p12.SchemaVersion](cprequest.v01p12.Number01u4612)),
         )
