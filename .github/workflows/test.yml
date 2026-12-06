@@ -40,7 +40,8 @@ jobs:
             ~/.sbt
             ~/.ivy2/cache
             ~/.cache/coursier
-          key: sbt-test-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/**.sbt', 'project/**.scala') }}
+          # v2: a new key, so the full suite saves a cache with the unit classpath (a hit on the old key never re-saves)
+          key: sbt-test-${{ runner.os }}-v2-${{ hashFiles('build.sbt', 'project/build.properties', 'project/**.sbt', 'project/**.scala') }}
           restore-keys: sbt-test-${{ runner.os }}-
 
       - name: Setup sbt
@@ -50,7 +51,10 @@ jobs:
         run: |
           bash scripts/dev/ci-monitor.sh start
           trap 'bash scripts/dev/ci-monitor.sh stop' EXIT
-          sbt -batch clean coverage test coverageReport
+          # update first, without coverage: the unit job's classpath lands in the cache this job saves, too
+          # (scoverage's scala-xml 2.4.0 evicts the project's 2.3.0 under coverage; without this every unit run
+          # fetched 2.3.0 from Maven Central, HTTP 429 on 2026-12-06)
+          sbt -batch update clean coverage test coverageReport
 
       - name: Keep the resource monitor
         if: always()

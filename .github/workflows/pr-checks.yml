@@ -50,7 +50,8 @@ jobs:
             ~/.sbt
             ~/.ivy2/cache
             ~/.cache/coursier
-          key: sbt-test-${{ runner.os }}-${{ hashFiles('build.sbt', 'project/build.properties', 'project/**.sbt', 'project/**.scala') }}
+          # v2: a new key, so the full suite saves a cache with the unit classpath (a hit on the old key never re-saves)
+          key: sbt-test-${{ runner.os }}-v2-${{ hashFiles('build.sbt', 'project/build.properties', 'project/**.sbt', 'project/**.scala') }}
           restore-keys: sbt-test-${{ runner.os }}-
 
       - name: Set up sbt
