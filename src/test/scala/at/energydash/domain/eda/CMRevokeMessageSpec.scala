@@ -1,5 +1,4 @@
 package at.energydash.domain.eda
-//import model.enums.EbMsProcessType._
 import at.energydash.domain.EbMsMessage
 import at.energydash.testsupport.Xsd
 import io.circe.generic.auto._

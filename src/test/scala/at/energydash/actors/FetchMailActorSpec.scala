@@ -72,7 +72,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
       try {
         val (_, events) = LogCapture("at.energydash.mailer.Fetcher") {
-          at.energydash.mailer.Fetcher().fetch("", _ => fail("the attachment must not parse"))(
+          at.energydash.mailer.Fetcher().fetch(_ => fail("the attachment must not parse"))(
             at.energydash.mailer.Fetcher.FetcherContext("myeeg", session, emailRepo))
         }
         val failed = events.filter(_.getLevel.toString == "ERROR")
@@ -115,7 +115,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
         perpareEmail("TestECMPLIst.xml", "[EC_PODLIST_01.00 MessageId=123456]")
 
-        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", replyActor.ref)
         val notification = replyActor.expectMessageType[MqttPublish]
         notification.mails.length shouldBe 1
         notification.mails.head.message.messageCode shouldBe EbMsMessageType.ZP_LIST_RESPONSE
@@ -128,8 +128,8 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       props.put("mail.store.protocol", "no-such-protocol")
       val broken = at.energydash.mailer.Fetcher.FetcherContext("myeeg", javax.mail.Session.getInstance(props), emailRepo)
       val (_, events) = LogCapture("at.energydash.actors.TenantMailActor") {
-        FetchEmailCommand("myeeg", "", createTestProbe[MqttCommand]().ref)
-          .fetchEmail("", _ => fail("there is no mailbox to read"))(scala.concurrent.ExecutionContext.global, broken)
+        FetchEmailCommand("myeeg", createTestProbe[MqttCommand]().ref)
+          .fetchEmail(_ => fail("there is no mailbox to read"))(scala.concurrent.ExecutionContext.global, broken)
       }
       events.map(_.getLevel.toString) shouldBe List("ERROR")
       events.head.getFormattedMessage should startWith("Fetching mails failed: ")
@@ -145,7 +145,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       try {
         perpareEmail("TestECMPLIst.xml", "[EC_PODLIST_01.00 MessageId=123456]")
 
-        mailActor ! FetchEmailCommand(changed.tenant, "", replyActor.ref)
+        mailActor ! FetchEmailCommand(changed.tenant, replyActor.ref)
         replyActor.expectMessageType[MqttPublish].mails should have size 1
       } finally {
         testKit.stop(earlier); testKit.stop(mailActor)
@@ -160,7 +160,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
         perpareErrorEmail()
 
-        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", replyActor.ref)
 
         val errMsg = replyActor.expectMessageType[MqttPublish]
         errMsg.mails.length shouldBe 1
@@ -175,7 +175,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
         perpareEmail("error.xml", "EDA Mail Adapter - Fehler")
 
-        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", replyActor.ref)
         val mqttMsg = replyActor.expectMessageType[MqttPublish]
         mqttMsg.mails.length shouldBe 1
         mqttMsg.mails.head.message.errorMessage.get.strip() shouldBe "Der Messenger hat eine Fehlermeldung zurueck geliefert. Beschreibung: 'Validation failed.  Reason: 2 XML errors found while validating with (ANFORDERUNG_ECP 01.00/EC_PODLIST_01.00)\n   (Line 2 / Column 1154) cvc-minLength-valid: Value &apos;&apos; with length = &apos;0&apos; is not facet-valid with respect to minLength &apos;1&apos; for type &apos;MeteringPoint&apos;.\n   (Line 2 / Column 1154) cvc-type.3.1.3: The value &apos;&apos; of element &apos;ct:MeteringPoint&apos; is not valid.'"
@@ -189,7 +189,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
         perpareEmail("ANTWORT_PT.xml", "[CR_REQ_PT_03.00 MessageId=123456678]")
 
-        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", replyActor.ref)
 
         val mqttMsg = replyActor.expectMessageType[MqttPublish]
 
@@ -205,7 +205,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
         perpareEmail("ANTWORT_PT.xml", "[CR_REQ_PT_03.00 MessageId=123456678]")
 
-        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", replyActor.ref)
 
         val mqttMsg = replyActor.expectMessageType[MqttPublish]
 
@@ -221,7 +221,7 @@ class FetchMailActorSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
 
         perpareEmail("ZUSTIMMUNG_ECON.xml", "[EC_REQ_ONL_01.00 MessageId=123456678]")
 
-        mailActor ! FetchEmailCommand("myeeg", "", replyActor.ref)
+        mailActor ! FetchEmailCommand("myeeg", replyActor.ref)
 
         val mqttMsg = replyActor.expectMessageType[MqttPublish]
         mqttMsg.mails.head.message.meter shouldBe None

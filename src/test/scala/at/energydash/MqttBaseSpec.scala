@@ -41,8 +41,6 @@ trait MqttBaseSpec extends ScalaTestWithActorTestKit {
     TestBroker.withBroker(mqttServer => test(FixtureParam(settings, mqttServer, system, mat)))
   }
 
-//  def withClientAuth(settings: MqttSourceSettings, auth: (String, String)): MqttSourceSettings =
-//    settings.copy(connectionSettings = settings.connectionSettings.copy(auth = Some(auth)))
 
 }
 

@@ -24,10 +24,9 @@ import java.io.ByteArrayOutputStream
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.GZIPOutputStream
-import javax.net.ssl.SSLContext
 import scala.util.Try
 import scala.concurrent.{Future, Promise}
-import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.{DurationInt, FiniteDuration}
 
 trait EdaEvent {
   val protocol: String
@@ -87,15 +86,18 @@ object MqttProtocol {
 object MqttSystem extends ActorContextImplicits with MqttPaths {
   import at.energydash.domain.JsonImplicit._
 
-  def apply(cfg: MqttConfig): Behavior[MqttCmd] = {
-    val baseTopic = cfg.base_name.getOrElse("eda2mqtt")
+  val MinBackoff: FiniteDuration = 4.seconds
+  val MaxBackoff: FiniteDuration = 1.minute
+
+  /** The backoffs are the restart delays after a failed connection; tests pass short ones instead of waiting them out. */
+  def apply(cfg: MqttConfig, minBackoff: FiniteDuration = MinBackoff, maxBackoff: FiniteDuration = MaxBackoff): Behavior[MqttCmd] = {
+    val baseTopic = cfg.baseName
     Behaviors.supervise[MqttCmd] {
       Behaviors.setup { implicit context =>
 
         context.setLoggerName(MqttSystem.getClass)
         context.log.info(s"starting MQTT client...")
 
-//        val act = context.messageAdapter[EdaEvent](ev => EdaEventReceived(ev, None))
 
         val src = mqttStreamSource(baseTopic, connectionSettings(cfg))(context.log)
         val ((mqttStream, subscribed), sinkResult) = src.run()
@@ -126,7 +128,7 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
             terminatingOk(context)
         }
       }
-    }.onFailure(SupervisorStrategy.restartWithBackoff(minBackoff = 4.seconds, maxBackoff = 1.minute, randomFactor = 0.2))
+    }.onFailure(SupervisorStrategy.restartWithBackoff(minBackoff, maxBackoff, randomFactor = 0.2))
   }
 
   /** complete() throws when the stream has already ended, e.g. failed to connect; then there is nothing to close. */
@@ -227,13 +229,9 @@ object MqttSystem extends ActorContextImplicits with MqttPaths {
   }
 
   private def connectionSettings(cfg: MqttConfig): MqttConnectionSettings = {
-    Option(MqttConnectionSettings(
-      s"${if (cfg.ssl) "ssl" else "tcp"}://${cfg.host}:${cfg.port}",
-      s"eda2mqtt-client-messages",
-      new MemoryPersistence()
-    )
+    MqttConnectionSettings(cfg.url, "eda2mqtt-client-messages", new MemoryPersistence())
       .withAutomaticReconnect(true)
-      .withCleanSession(false)).map { v => if (cfg.ssl) v.withSocketFactory(SSLContext.getDefault.getSocketFactory) else v}.get
+      .withCleanSession(false)
   }
 
   private def event2Mqtt(ev: MqttMessageCmd)(implicit _btp: MqttBaseTopicProvider): Option[MqttMessage] = (ev match {

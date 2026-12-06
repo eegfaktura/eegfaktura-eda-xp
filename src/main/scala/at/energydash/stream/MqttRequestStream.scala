@@ -34,7 +34,7 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
 
   implicit val timeout: Timeout = Timeout(3.seconds)
   implicit val ec: ExecutionContextExecutor = system.executionContext
-  var logger: Logger = LoggerFactory.getLogger(this.getClass)
+  val logger: Logger = LoggerFactory.getLogger(this.getClass)
 
   private case class MqttException(errorMsg: MqttMessage, s: String = "", cause: Option[Throwable] = None) extends RuntimeException(s) {
     cause.foreach(initCause)
@@ -168,20 +168,20 @@ object MqttRequestStream {
 
   private val consumerSettings =
     MqttConnectionSettings(
-      Config.getMqttMailConfig.url,
-      Config.getMqttMailConfig.consumerId,
+      Config.getMqttConfig.url,
+      Config.getMqttConfig.consumerId,
       new MemoryPersistence)
       .withAutomaticReconnect(true)
       .withCleanSession(false)
 
   private def mqttSource: Source[MqttMessage, Future[Done]] = MqttSource.atMostOnce(
     consumerSettings,
-    MqttSubscriptions(Map(Config.getMqttMailConfig.topic -> MqttQoS.AtLeastOnce)),
+    MqttSubscriptions(Map(Config.getMqttConfig.subTopic -> MqttQoS.AtLeastOnce)),
     bufferSize = 10
   )
 
   private def mqttSink: Sink[MqttMessage, Future[Done]] =
     MqttSink(
-      MqttRequestStream.consumerSettings.withClientId(clientId = s"${Config.getMqttMailConfig.consumerId}/pong"),
+      MqttRequestStream.consumerSettings.withClientId(clientId = s"${Config.getMqttConfig.consumerId}/pong"),
       MqttQoS.atLeastOnce)
 }

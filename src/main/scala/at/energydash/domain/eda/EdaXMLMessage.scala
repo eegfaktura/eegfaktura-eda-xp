@@ -60,7 +60,6 @@ trait EdaXMLMessage[EDAType] {
     } else {
       toXML
     }
-    //    XML.save(s"Portfolio.xml", xml, "UTF-8", true, null)
     XML.write(xmlString, xml, "UTF-8", true, null)
     ByteString.fromString(xmlString.toString)
   }

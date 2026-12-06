@@ -1,14 +1,12 @@
 package at.energydash.domain.xml
 
-import at.energydash.config.Config
 import at.energydash.domain.eda.MessageHelper.{buildCalendarDate, getNow, getProcessDate}
 import at.energydash.domain.enums.{EbMsMessageType, EcDisModelEnum, EcTypeEnum, MeterDirectionType}
 import at.energydash.domain.{EbMsMessage, Meter}
 import ecmplist.v01p10.ECMPList
-import ponton.`package`.{Commontypesv01p20_AddressTypeFormat, Commontypesv01p20_DocumentModeFormat, Ecmplistv01p10_SchemaVersionFormat, __BooleanXMLFormat}
+import ponton.`package`.{Commontypesv01p20_DocumentModeFormat, Ecmplistv01p10_SchemaVersionFormat, __BooleanXMLFormat}
 import scalaxb.Helper
 
-import java.util.Date
 
 case class ECMPListV0110Document(doc: ecmplist.v01p10.ECMPList) {
   def toDoc: ECMPList = doc
@@ -88,18 +86,11 @@ object ECMPListV0110Document {
   def apply(message: EbMsMessage): ECMPListV0110Document = new ECMPListV0110Document(
     doc = ecmplist.v01p10.ECMPList(
       MarketParticipantDirectory=ecmplist.v01p10.MarketParticipantDirectory(
-      RoutingHeader=commontypes.v01p20.RoutingHeader(
-        commontypes.v01p20.RoutingAddress(message.sender, Map(("@AddressType", scalaxb.DataRecord[commontypes.v01p20.AddressType](commontypes.v01p20.ECNumber)))),
-        commontypes.v01p20.RoutingAddress(message.receiver, Map(("@AddressType", scalaxb.DataRecord[commontypes.v01p20.AddressType](commontypes.v01p20.ECNumber)))),
-        at.energydash.domain.eda.MessageHelper.xmlDateTime(new Date)
-      ),
+      RoutingHeader=OutboundFields.routingHeader(message),
       Sector=commontypes.v01p20.Number01,
       MessageCode=message.messageCode.toString,
       attributes=Map(
-        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](Config.interfaceMode match {
-          case "SIMU" => commontypes.v01p20.SIMU
-          case _ => commontypes.v01p20.PROD
-        })),
+        ("@DocumentMode", scalaxb.DataRecord[commontypes.v01p20.DocumentMode](OutboundFields.documentMode)),
         ("@Duplicate", scalaxb.DataRecord(false)),
         ("@SchemaVersion", scalaxb.DataRecord[ecmplist.v01p10.SchemaVersion](ecmplist.v01p10.Number01u4610)),
       )

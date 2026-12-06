@@ -22,10 +22,9 @@ class TenantMailActor(tenantConfig: TenantConfig, mailRepo: SlickEmailOutboxRepo
   import TenantMailActor._
 
   implicit val timeout: Timeout = Timeout(5.seconds)
-  var logger: Logger = LoggerFactory.getLogger(classOf[TenantMailActor])
+  val logger: Logger = LoggerFactory.getLogger(classOf[TenantMailActor])
 
-  var tenant: String = tenantConfig.tenant
-//  val config: com.typesafe.config.Config = Config.getMailSessionConfig(tenant)
+  val tenant: String = tenantConfig.tenant
   // per worker, from the config it starts with: a changed tenant config starts a new worker (XP-CQ-27)
   private val mailSession = ConfiguredMailer.createSession(tenantConfig)
 
@@ -49,7 +48,7 @@ class TenantMailActor(tenantConfig: TenantConfig, mailRepo: SlickEmailOutboxRepo
       Behaviors.withMdc(Map(LogFields.TenantId -> tenant)) {
         Behaviors.receiveMessage {
           case req: FetchEmailCommand =>
-            req.fetchEmail(req.subject, distributeMail(req))
+            req.fetchEmail(distributeMail(req))
             Behaviors.same
           case req: SendEmailCommand =>
             context.log.info(s"Send Mail: ${req.email.data.messageCode}, conversation ${req.email.data.conversationId}")
@@ -71,11 +70,11 @@ class TenantMailActor(tenantConfig: TenantConfig, mailRepo: SlickEmailOutboxRepo
 object TenantMailActor {
   private val fetchLogger: Logger = LoggerFactory.getLogger(classOf[TenantMailActor])
 
-  case class FetchEmailCommand(tenant: String, subject: String, replyTo: ActorRef[MqttCommand]) extends EmailCommand {
-    def fetchEmail(searchTerm: String, distributeMessage: MailContent => Unit)(implicit ex: ExecutionContext, ctx: FetcherContext): Unit /*Try[List[MailContent]]*/ = {
+  case class FetchEmailCommand(tenant: String, replyTo: ActorRef[MqttCommand]) extends EmailCommand {
+    def fetchEmail(distributeMessage: MailContent => Unit)(implicit ex: ExecutionContext, ctx: FetcherContext): Unit = {
       // a failed connect, login or search must be seen, or a MAIL tenant silently stops receiving (XP-CQ-20)
       Try(
-        Fetcher().fetch(searchTerm, distributeMessage)
+        Fetcher().fetch(distributeMessage)
       ).failed.foreach(e => fetchLogger.error(s"Fetching mails failed: ${LogText.exceptionText(e.getClass.getName, e.getMessage)}", e))
     }
   }

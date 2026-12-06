@@ -23,7 +23,6 @@ object XmlParseHandler {
   case class ParseHeader(SenderId: String, ReceiverId: String, ConversationId: Option[String] = None, MessageType: Option[String] = None)
 
   def responseBodyXml(envelope: Envelope)(implicit ec: ExecutionContext): Future[NodeSeq] = {
-    //    val envelope = scalaxb.fromXML[Envelope](responseXml)
 
     Future {
       envelope.Body.any.headOption match {
@@ -31,7 +30,6 @@ object XmlParseHandler {
           if (x.label == "Fault") &&
             (x.scope.getURI(x.prefix) == SOAP_ENVELOPE_URI) =>
           // TODO: much advance failure handling
-          // val fault = scalaxb.fromXML[soapenvelope12.Fault](x)
           logger.error(s"SOAP fault in response body, code ${faultCode(x)} (fault text not logged)")
           Nil
         case _ =>
@@ -65,7 +63,6 @@ object XmlParseHandler {
       case DataRecord(_, _, x: ecmplist.v01p20.ECMPList) => ECMPListV0120Document(x).toMessage
       case DataRecord(_, _, x: v01p10.ECMPList) => ECMPListV0110Document(x).toMessage
       case DataRecord(_, _, x: v01p00.ECMPList) => ECMPListV0100Document(x).toMessage
-      //      case DataRecord(_, _, x: v01p00.ECMPList) => ECMPListV0110Document(x).toMessage
       case DataRecord(_, _, x: cmnotification.v01p11.CMNotification) => CMNotificationV0111Document(x).toMessage
       case DataRecord(_, _, x: cmnotification.v01p12.CMNotification) => CMNotificationV0112Document(x).toMessage
       case DataRecord(_, _, x: cmnotification.v01p20.CMNotification) => CMNotificationV0120Document(x).toMessage

@@ -3,8 +3,9 @@ package at.energydash.mqtt
 import at.energydash.actors.MqttPublisher
 import at.energydash.actors.MqttPublisher.{AggregateNotification, MqttCommand, MqttPublish}
 import at.energydash.actors.http.{BodySizeLimit, PontonRoute}
-import at.energydash.config.Config.MqttConfig
+import at.energydash.config.Config
 import at.energydash.mqtt.MqttProtocol.{MqttCmd, Terminate}
+import at.energydash.testsupport.TestPorts
 import io.moquette.broker.Server
 import io.moquette.broker.config.MemoryConfig
 import io.moquette.interception.AbstractInterceptHandler
@@ -31,9 +32,11 @@ import scala.concurrent.Await
 class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike {
 
   private val envelope = scala.io.Source.fromInputStream(getClass.getResourceAsStream("/Response-Envelope.xml"), "UTF-8").mkString
+  /** The client reconnects after this instead of the production backoff (4 s, doubling). */
+  private val ShortBackoff = 200.millis
   private val soapAction = RawHeader("SOAPAction", "http://xp.ponton.de/eda/v320/inboundDocument")
 
-  /** Embedded broker that counts the messages published by eda-xp. Ports differ per test (and from MqttBaseSpec's 18831). */
+  /** Embedded broker that counts the messages published by eda-xp. Each test gets its own free port. */
   private final class Broker(port: Int) {
     val published = new AtomicInteger()
     private val server = new Server()
@@ -59,7 +62,7 @@ class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
       case AggregateNotification(_, n, replyTo) => replyTo ! MqttPublish(n); Behaviors.same
       case _ => Behaviors.same
     })
-    val mqttSystem = testKit.spawn(MqttSystem(MqttConfig("127.0.0.1", port, "", "", ssl = false, None, None)))
+    val mqttSystem = testKit.spawn(MqttSystem(Config.getMqttConfig.copy(host = "127.0.0.1", port = port, baseName = "eda2mqtt"), ShortBackoff, ShortBackoff * 5))
     val publisher = testKit.spawn(MqttPublisher(mqttSystem, aggregator))
     val route = new PontonRoute(publisher, maxBodyBytes = BodySizeLimit.maxBytes(system.settings.config))
     val binding = Await.result(Http().newServerAt("127.0.0.1", 0).bind(route.pontonRoutes), 5.seconds)
@@ -83,7 +86,7 @@ class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     var status = post(uri)
     while (status != StatusCodes.NoContent && deadline.hasTimeLeft()) {
       status shouldBe StatusCodes.InternalServerError
-      Thread.sleep(1000)
+      Thread.sleep(200)
       status = post(uri)
     }
     status shouldBe StatusCodes.NoContent
@@ -98,9 +101,10 @@ class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
 
   "an inbound message" should {
     "be refused while MQTT is not connected (broker down at start) and published exactly once when it is" in {
-      withAdapter(18832) { (uri, _) =>
+      val port = TestPorts.free()
+      withAdapter(port) { (uri, _) =>
         post(uri) shouldBe StatusCodes.InternalServerError
-        val broker = new Broker(18832)
+        val broker = new Broker(port)
         try {
           postUntilAccepted(uri)
           // only the accepted post reaches the broker, the refused ones were never published
@@ -110,15 +114,16 @@ class InboundDeliverySpec extends ScalaTestWithActorTestKit with AnyWordSpecLike
     }
 
     "be accepted while the broker restarts under a connected client and published exactly once after the reconnect" in {
-      withAdapter(18833) { (uri, _) =>
-        val first = new Broker(18833)
+      val port = TestPorts.free()
+      withAdapter(port) { (uri, _) =>
+        val first = new Broker(port)
         postUntilAccepted(uri)
         awaitCount(first.published, 1, 5.seconds)
         first.stop()
         Thread.sleep(1000)
         // buffered in the stream, so 204
         post(uri) shouldBe StatusCodes.NoContent
-        val second = new Broker(18833)
+        val second = new Broker(port)
         // Known gap (eegfaktura-dev tracking eda-xp 261102-mm1): when the client stream fails, what is in its buffer
         // is lost. Whether it fails here depends on the timing, so a hit is reported as pending, not as a pass.
         // A duplicate is no part of that gap and stays red.

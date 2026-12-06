@@ -11,9 +11,3 @@ trait ActorContextImplicits {
 
   protected implicit def casFromActorContext(implicit _ctxt: ActorContext[_]): ClassicActorSystemProvider = _ctxt.system
 }
-
-object ActorContextImplicits {
-  implicit def ecFromActorContext(implicit _ctxt: ActorContext[_]): ExecutionContextExecutor = _ctxt.executionContext
-
-  implicit def casFromActorContext(implicit _ctxt: ActorContext[_]): ClassicActorSystemProvider = _ctxt.system
-}
