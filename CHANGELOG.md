@@ -9,6 +9,10 @@ this changelog highlights the changes relevant for overview and operations.
 ## [Unreleased]
 
 ### Changed
+- **CI: the security scan restores the sbt cache** (shared `security-scan.yml`, synced from eegfaktura-testbench). Its
+  "Build dependencies" job started sbt without a cache and fetched sbt and the build's plugins from Maven Central on every
+  run (HTTP 429 in eda-xp on 2026-12-06); it now restores the repository's sbt cache, read only. The m2 cache key also
+  follows `project/build.properties` and `project/*.scala` (W-261028-mm7). Without `build.sbt` nothing changes.
 - **CI: the sbt cache also holds the unit job's classpath.** Under coverage scoverage's `scala-xml` 2.4.0 evicts the
   project's 2.3.0, so the cache the full suite saves lacked the 2.3.0 jar and every unit run fetched it from Maven
   Central (HTTP 429 on 2026-12-06). The full suite now runs `update` without coverage first.
