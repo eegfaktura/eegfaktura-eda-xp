@@ -11,6 +11,8 @@ README); the release moves them here.
 
 ## [Unreleased]
 
+## [1.7.1] – 2026-12-27
+
 ### Changed
 - **CI: the security scan restores the sbt cache** (shared `security-scan.yml`, synced from eegfaktura-testbench). Its
   "Build dependencies" job started sbt without a cache and fetched sbt and the build's plugins from Maven Central on every
@@ -28,6 +30,28 @@ README); the release moves them here.
   were missing, and every full run fetched them again from Maven Central (HTTP 429 turned a run red before any test).
   Now the full suite saves the cache and the unit job only restores it; a changed build file falls back to the last
   cache instead of downloading everything. The JDK cache stays on.
+- **CHANGELOG entries as one file per pull request in `changelog.d/`** (decided 2026-12-14): pull requests no longer
+  conflict at `[Unreleased]`; the release folds the files into this CHANGELOG (format in `changelog.d/README.md`). CI
+  skips commits that change only `CHANGELOG.md` and `changelog.d/` (release pull requests), as before for
+  `CHANGELOG.md` alone.
+
+### Fixed
+- **Outbound requests are processed again after a mosquitto restart** (platform#171): when the broker came back without the
+  persisted session, the `eda/request` listener reconnected but did not subscribe again. It received nothing until the pod
+  was restarted, without any error, and the requests were lost. A lost connection now restarts the listener, which
+  subscribes again; it pauses at most about 6 s between two tries (the time for noticing a dead link, a connect timeout or
+  a cached DNS failure comes on top). From this version on the xp-adapter does not have to be restarted after a mosquitto
+  restart. Requests published while the broker is down, or before the new subscription on a broker that lost the session,
+  are still lost. Topics, payloads, QoS and client ids are unchanged.
+- **A request is acknowledged when the listener takes it up**, not when it arrives in its buffer: after a lost connection or
+  a pod restart the broker delivers the waiting ones again, as long as it kept the session.
+- While the broker is unreachable, the listener logs one warning per try instead of two.
+- **A request the broker delivers twice is sent to the grid operator only once** (platform#323, contract with
+  eegfaktura-backend): after a lost connection the broker delivers requests again whose acknowledgement did not arrive;
+  they went out a second time with a new message and conversation id. The listener now remembers the `requestId` of the
+  last 1000 requests and skips a repeated one with a warning in the log. The ids are kept in memory: a request delivered
+  again after a restart of eda-xp is still sent twice. Requests without an id (a backend without this change) are
+  processed as before, so the order of the rollout does not matter.
 
 ## [1.7.0] – 2026-12-06
 
