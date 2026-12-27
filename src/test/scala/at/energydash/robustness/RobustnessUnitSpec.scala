@@ -228,6 +228,68 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
     }
   }
 
+  "R17: the request stream loses its connection" should {
+    val request = (id: String) => s"""{"conversationId":"$id","sender":"RC100401","receiver":"AT003000","messageCode":"ANFORDERUNG_ECP"}"""
+
+    /** Runs `f` with the subscribed stream: its broker, client id, message transformer and a publisher. */
+    def withStream(name: String)(f: (io.moquette.broker.Server, String, org.apache.pekko.actor.testkit.typed.scaladsl.TestProbe[PrepareMessageActor.Command[PrepareMessageActor.PrepareMessageResult]]) => Unit): Unit = {
+      val broker = TestBroker.start()
+      val prepare = createTestProbe[PrepareMessageActor.Command[PrepareMessageActor.PrepareMessageResult]]()
+      val settings = MqttConnectionSettings(TestBroker.Url, s"$name-${System.nanoTime()}", new MemoryPersistence)
+        .withAutomaticReconnect(true).withCleanSession(false) // as in production
+      val stop = KillSwitches.shared(name) // ends the restarting stream with the case
+      try {
+        val tenants = spawn(Behaviors.receiveMessage[EdaCommand] {
+          case PassEdaCommand(_, m, replyTo, _) => replyTo ! SendEdaResponse(m); Behaviors.same
+          case _ => Behaviors.same
+        })
+        val conversations = spawn(Behaviors.receiveMessage[EdaCommand] {
+          case InitConversation(m, replyTo) => replyTo ! InitDone(m); Behaviors.same
+          case _ => Behaviors.same
+        })
+        val subscribed = new MqttRequestStream(tenants, prepare.ref, conversations)(system)
+          .runCommand(MqttRequestStream.requestSource(settings, "eda/request").via(stop.flow), org.apache.pekko.stream.scaladsl.Sink.ignore)
+        Await.result(subscribed, 10.seconds)
+        f(broker, settings.clientId, prepare)
+      } finally { stop.shutdown(); TestBroker.stop(broker) }
+    }
+
+    "process requests again after a broker restart without the session (platform#171)" taggedAs Slow in {
+      withStream("r17") { (broker, _, prepare) =>
+        val restarted = TestBroker.restart(broker) // no persistence: session and subscription are gone
+        try {
+          val client = new at.energydash.testsupport.MqttRecorder("none")
+          try eventually(timeout(20.seconds), interval(100.millis)) {
+            client.publish("eda/request", request("C"))
+            prepare.expectMessageType[PrepareMessage](500.millis)
+          } finally client.close()
+        } finally TestBroker.stop(restarted)
+      }
+    }
+
+    "lose no waiting request when the broker keeps the session (platform#171)" taggedAs Slow in {
+      withStream("r17s") { (broker, clientId, prepare) =>
+        val ids = (1 to 8).map(i => s"C$i")
+        val client = new at.energydash.testsupport.MqttRecorder("none")
+        try {
+          ids.foreach(id => client.publish("eda/request", request(id)))
+          val first = prepare.expectMessageType[PrepareMessage](3.seconds) // the others wait behind it
+          val before = TestBroker.connectCount(broker, clientId)
+          broker.disconnectClient(clientId) shouldBe true
+          eventually(timeout(10.seconds))(TestBroker.connectCount(broker, clientId) shouldBe before + 1)
+          first.replyTo ! PrepareMessageActor.Prepared(first.message)
+          val others = ids.tail.map { _ =>
+            val p = prepare.expectMessageType[PrepareMessage](5.seconds)
+            p.replyTo ! PrepareMessageActor.Prepared(p.message)
+            p.message.conversationId
+          }
+          (first.message.conversationId +: others) shouldBe ids // each one once, in order
+          prepare.expectNoMessage(1.second)
+        } finally client.close()
+      }
+    }
+  }
+
   "R2: the broker is absent when the request stream starts" should {
     "process requests once the broker is up [261005-ca2]" taggedAs Slow in {
       val prepare = createTestProbe[PrepareMessageActor.Command[PrepareMessageActor.PrepareMessageResult]]()

@@ -126,12 +126,12 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
 
     logger.info("Start EDA command listener")
     // 261005-ca2: a failed source or response sink (broker unreachable at the first connect, subscribe or
-    // publish failure) is started again with backoff instead of ending the listener. A lost connection does not
-    // fail the stage (automatic reconnect), so a reconnect without re-subscribe is not covered (platform#171).
-    // The returned Future is the first subscription.
+    // publish failure, a lost connection of `requestSource`) is started again with backoff instead of ending the
+    // listener. The source tries again after 5 s at the latest: a broker that lost the session drops the requests
+    // published before the new subscription (platform#171). The returned Future is the first subscription.
     val restartSettings = RestartSettings(1.second, 30.seconds, 0.2)
     val firstSubscription = Promise[Done]()
-    RestartSource.onFailuresWithBackoff(restartSettings) { () =>
+    RestartSource.onFailuresWithBackoff(RestartSettings(1.second, 5.seconds, 0.2)) { () =>
       source.mapMaterializedValue { subscribed =>
         subscribed.failed.foreach(e => logger.warn("EDA command listener: subscription failed, restarting with backoff", e))
         firstSubscription.completeWith(subscribed) // same as the deprecated tryCompleteWith: a later restart leaves the first result
@@ -174,11 +174,23 @@ object MqttRequestStream {
       .withAutomaticReconnect(true)
       .withCleanSession(false)
 
-  private def mqttSource: Source[MqttMessage, Future[Done]] = MqttSource.atMostOnce(
-    consumerSettings,
-    MqttSubscriptions(Map(Config.getMqttConfig.subTopic -> MqttQoS.AtLeastOnce)),
-    bufferSize = 10
-  )
+  private def mqttSource: Source[MqttMessage, Future[Done]] = requestSource(consumerSettings, Config.getMqttConfig.subTopic)
+
+  /**
+   * The requests on `topic`. A lost connection fails the source, so that `runCommand` starts it again and it
+   * subscribes again: the client's automatic reconnect does not, and after a broker restart without the persisted
+   * session the listener stayed connected but received nothing (platform#171). A request is acknowledged when it
+   * leaves the source; one still waiting inside it when the connection is lost is delivered again by the broker.
+   */
+  private[energydash] def requestSource(settings: MqttConnectionSettings, topic: String): Source[MqttMessage, Future[Done]] =
+    MqttSource.atLeastOnce(
+      settings.withAutomaticReconnect(false),
+      MqttSubscriptions(topic, MqttQoS.AtLeastOnce),
+      bufferSize = 10
+    ).map { m =>
+      m.ack() // not awaited: a request acknowledged but held back here would be lost with the connection
+      m.message
+    }
 
   private def mqttSink: Sink[MqttMessage, Future[Done]] =
     MqttSink(
