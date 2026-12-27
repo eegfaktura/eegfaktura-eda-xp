@@ -92,16 +92,15 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
   private def skipRepeated: Flow[Either[io.circe.Error, EbMsMessage], Either[io.circe.Error, EbMsMessage], NotUsed] =
     Flow[Either[io.circe.Error, EbMsMessage]].statefulMapConcat { () =>
       val seen = mutable.LinkedHashSet.empty[String]
-      decoded => {
-        val id = decoded.toOption.flatMap(_.requestId).filter(_.nonEmpty)
-        if (id.exists(seen.contains)) {
-          withRequest(decoded.toOption)(logger.warn("Skip a request that was delivered twice"))
+      request => request match {
+        case Right(m) if m.requestId.exists(seen.contains) =>
+          withRequest(Some(m))(logger.warn("Skip a request that was delivered twice: {}, request id {}",
+            m.messageCode, m.requestId.mkString))
           Nil
-        } else {
-          id.foreach(seen.add)
+        case _ =>
+          request.toOption.flatMap(_.requestId).filter(_.nonEmpty).foreach(seen.add)
           if (seen.size > MqttRequestStream.RememberedRequests) seen.remove(seen.head)
-          List(decoded)
-        }
+          List(request)
       }
     }
 
