@@ -204,6 +204,40 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
     }
   }
 
+  "R18: a request that is delivered twice" should {
+    def request(conversationId: String, requestId: Option[String]) =
+      s"""{"conversationId":"$conversationId",${requestId.fold("")(id => s""""requestId":"$id",""")}"sender":"RC100401","receiver":"AT003000","messageCode":"ANFORDERUNG_ECP"}"""
+
+    /** The conversation ids of the requests that get through when the source delivers `deliveries`, failing after each. */
+    def processed(deliveries: Seq[String]*): Seq[String] = {
+      val prepare = createTestProbe[PrepareMessageActor.Command[PrepareMessageActor.PrepareMessageResult]]()
+      val starts = new java.util.concurrent.atomic.AtomicInteger
+      val source = Source.lazySource { () =>
+        val n = starts.getAndIncrement()
+        val messages = Source(deliveries(n).toList.map(p => MqttMessage("eda/request", ByteString(p))))
+        if (n < deliveries.size - 1) messages.concat(Source.failed(new java.io.IOException("connection lost"))) else messages
+      }.mapMaterializedValue(_ => scala.concurrent.Future.never)
+      streamWith(prepare.ref).runCommand(source, org.apache.pekko.stream.scaladsl.Sink.ignore)
+      // a last request with an id of its own ends the case: whatever was let through before it has arrived by then
+      Iterator.continually(prepare.expectMessageType[PrepareMessage](5.seconds)).map { p =>
+        p.replyTo ! PrepareMessageActor.Prepared(p.message)
+        p.message.conversationId
+      }.takeWhile(_ != "last").toList
+    }
+
+    "be processed once, also when the connection was lost in between (platform#323)" in {
+      processed(
+        Seq(request("C1", Some("A")), request("C2", Some("B"))),
+        Seq(request("C2", Some("B")), request("C3", Some("C")), request("last", Some("D")))) shouldBe Seq("C1", "C2", "C3")
+    }
+
+    "be processed twice without an id (a backend that sends none yet)" in {
+      processed(Seq(request("C1", None), request("C1", None), request("C2", Some("")), request("C2", Some("")),
+        request("last", None))) shouldBe
+        Seq("C1", "C1", "C2", "C2")
+    }
+  }
+
   "R2 control: the broker is there when the request stream starts" should {
     "process a request (proves the R2 set-up)" in {
       TestBroker.withBroker { _ =>
@@ -227,6 +261,19 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
     }
   }
 
+  /** A request stream whose tenant service and conversation store accept everything. */
+  private def streamWith(prepare: ActorRef[PrepareMessageActor.Command[PrepareMessageActor.PrepareMessageResult]]): MqttRequestStream = {
+    val tenants = spawn(Behaviors.receiveMessage[EdaCommand] {
+      case PassEdaCommand(_, m, replyTo, _) => replyTo ! SendEdaResponse(m); Behaviors.same
+      case _ => Behaviors.same
+    })
+    val conversations = spawn(Behaviors.receiveMessage[EdaCommand] {
+      case InitConversation(m, replyTo) => replyTo ! InitDone(m); Behaviors.same
+      case _ => Behaviors.same
+    })
+    new MqttRequestStream(tenants, prepare, conversations)(system)
+  }
+
   "R17: the request stream loses its connection" should {
     val request = (id: String) => s"""{"conversationId":"$id","sender":"RC100401","receiver":"AT003000","messageCode":"ANFORDERUNG_ECP"}"""
 
@@ -238,15 +285,7 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
         .withAutomaticReconnect(true).withCleanSession(false) // as in production
       val stop = KillSwitches.shared(name) // ends the restarting stream with the case
       try {
-        val tenants = spawn(Behaviors.receiveMessage[EdaCommand] {
-          case PassEdaCommand(_, m, replyTo, _) => replyTo ! SendEdaResponse(m); Behaviors.same
-          case _ => Behaviors.same
-        })
-        val conversations = spawn(Behaviors.receiveMessage[EdaCommand] {
-          case InitConversation(m, replyTo) => replyTo ! InitDone(m); Behaviors.same
-          case _ => Behaviors.same
-        })
-        val subscribed = new MqttRequestStream(tenants, prepare.ref, conversations)(system)
+        val subscribed = streamWith(prepare.ref)
           .runCommand(MqttRequestStream.requestSource(settings, "eda/request").via(stop.flow), org.apache.pekko.stream.scaladsl.Sink.ignore)
         Await.result(subscribed, 10.seconds)
         f(broker, settings.clientId, prepare)

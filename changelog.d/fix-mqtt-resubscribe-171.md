@@ -7,8 +7,5 @@
   restart. Requests published while the broker is down, or before the new subscription on a broker that lost the session,
   are still lost. Topics, payloads, QoS and client ids are unchanged.
 - **A request is acknowledged when the listener takes it up**, not when it arrives in its buffer: after a lost connection or
-  a pod restart the broker delivers the waiting ones again, as long as it kept the session. Requests taken up while the
-  connection is already lost cannot be acknowledged; the broker delivers them again and they are sent to the grid operator
-  a second time, with a new message and conversation id. This was possible before; after a silently lost link (noticed
-  after up to about two minutes) it can now affect up to 10 more requests.
+  a pod restart the broker delivers the waiting ones again, as long as it kept the session.
 - While the broker is unreachable, the listener logs one warning per try instead of two.
