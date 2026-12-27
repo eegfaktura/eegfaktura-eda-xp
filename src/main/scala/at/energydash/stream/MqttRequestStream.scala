@@ -179,7 +179,7 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
 
 
 object MqttRequestStream {
-  // far more than the broker delivers again after a lost connection (about 10 taken up and not acknowledged)
+  // more than can be taken up without an acknowledgement: 5 per second for the up to two minutes until a lost link is noticed
   private[energydash] val RememberedRequests = 1000
 
   def apply(tenantService: ActorRef[EdaCommand],

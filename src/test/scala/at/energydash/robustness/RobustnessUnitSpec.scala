@@ -215,7 +215,9 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       val source = Source.lazySource { () =>
         val n = starts.getAndIncrement()
         val messages = Source(deliveries(n).toList.map(p => MqttMessage("eda/request", ByteString(p))))
-        if (n < deliveries.size - 1) messages.concat(Source.failed(new java.io.IOException("connection lost"))) else messages
+        // lazy: a failure that is there from the start overtakes the messages
+        val failure = Source.lazySource(() => Source.failed(new java.io.IOException("connection lost")))
+        if (n < deliveries.size - 1) messages.concatLazy(failure) else messages
       }.mapMaterializedValue(_ => scala.concurrent.Future.never)
       streamWith(prepare.ref).runCommand(source, org.apache.pekko.stream.scaladsl.Sink.ignore)
       // a last request with an id of its own ends the case: whatever was let through before it has arrived by then
