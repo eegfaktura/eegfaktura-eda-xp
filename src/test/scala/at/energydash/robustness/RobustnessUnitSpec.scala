@@ -283,7 +283,8 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
             p.replyTo ! PrepareMessageActor.Prepared(p.message)
             p.message.conversationId
           }
-          (first.message.conversationId +: others) shouldBe ids // each one once, in order
+          // each one once; moquette delivers again in any order (its resend queue sorts by the millisecond only)
+          (first.message.conversationId +: others).sorted shouldBe ids
           prepare.expectNoMessage(1.second)
         } finally client.close()
       }
