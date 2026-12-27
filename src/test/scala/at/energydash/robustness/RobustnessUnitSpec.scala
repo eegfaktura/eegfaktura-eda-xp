@@ -19,8 +19,7 @@ import org.apache.pekko.actor.testkit.typed.scaladsl.ScalaTestWithActorTestKit
 import org.apache.pekko.actor.typed.scaladsl.Behaviors
 import org.apache.pekko.actor.typed.scaladsl.adapter._
 import org.apache.pekko.actor.typed.{ActorRef, Behavior, BehaviorInterceptor, TypedActorContext}
-import org.apache.pekko.stream.connectors.mqtt.scaladsl.MqttSource
-import org.apache.pekko.stream.connectors.mqtt.{MqttConnectionSettings, MqttMessage, MqttQoS, MqttSubscriptions}
+import org.apache.pekko.stream.connectors.mqtt.{MqttConnectionSettings, MqttMessage, MqttQoS}
 import org.apache.pekko.stream.KillSwitches
 import org.apache.pekko.stream.scaladsl.Source
 import org.apache.pekko.stream.testkit.scaladsl.TestSink
@@ -213,7 +212,7 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
         // the stream restarts its source: without the switch it would subscribe again on every later test broker
         val stop = KillSwitches.shared("r2c")
         val subscribed = new MqttRequestStream(createTestProbe[EdaCommand]().ref, prepare.ref, createTestProbe[EdaCommand]().ref)(system)
-          .runCommand(MqttSource.atMostOnce(settings, MqttSubscriptions("eda/request", MqttQoS.AtLeastOnce), 10).via(stop.flow),
+          .runCommand(MqttRequestStream.requestSource(settings, "eda/request").via(stop.flow),
             org.apache.pekko.stream.scaladsl.Sink.ignore)
         val client = new at.energydash.testsupport.MqttRecorder("none")
         try {
@@ -300,7 +299,7 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       val stop = KillSwitches.shared("r2") // ends the restarting stream with the case
       try {
         val subscribed = new MqttRequestStream(createTestProbe[EdaCommand]().ref, prepare.ref, createTestProbe[EdaCommand]().ref)(system)
-          .runCommand(MqttSource.atMostOnce(settings, MqttSubscriptions("eda/request", MqttQoS.AtLeastOnce), 10).via(stop.flow), sink)
+          .runCommand(MqttRequestStream.requestSource(settings, "eda/request").via(stop.flow), sink)
         Await.ready(subscribed, 10.seconds) // no broker: the subscription fails
         TestBroker.withBroker { _ =>
           val client = new at.energydash.testsupport.MqttRecorder("none")
@@ -324,7 +323,7 @@ class RobustnessUnitSpec extends ScalaTestWithActorTestKit with AnyWordSpecLike 
       val stop = KillSwitches.shared("r2s") // ends the restarting stream (and with it the sink) with the case
       try {
         val subscribed = new MqttRequestStream(createTestProbe[EdaCommand]().ref, prepare.ref, createTestProbe[EdaCommand]().ref)(system)
-          .runCommand(MqttSource.atMostOnce(settings, MqttSubscriptions("eda/request", MqttQoS.AtLeastOnce), 10).via(stop.flow), sink)
+          .runCommand(MqttRequestStream.requestSource(settings, "eda/request").via(stop.flow), sink)
         Await.ready(subscribed, 10.seconds) // no broker: source and sink fail
         TestBroker.withBroker { _ =>
           val client = new at.energydash.testsupport.MqttRecorder("eda/response/#")

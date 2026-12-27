@@ -133,7 +133,6 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
     val firstSubscription = Promise[Done]()
     RestartSource.onFailuresWithBackoff(RestartSettings(1.second, 5.seconds, 0.2)) { () =>
       source.mapMaterializedValue { subscribed =>
-        subscribed.failed.foreach(e => logger.warn("EDA command listener: subscription failed, restarting with backoff", e))
         firstSubscription.completeWith(subscribed) // same as the deprecated tryCompleteWith: a later restart leaves the first result
         NotUsed
       }
@@ -166,12 +165,12 @@ object MqttRequestStream {
     new MqttRequestStream(tenantService, messageTransformer, conversationEntity)
   }
 
-  private val consumerSettings =
+  // a def: every client gets a persistence of its own, the source is rebuilt after a lost connection
+  private def consumerSettings =
     MqttConnectionSettings(
       Config.getMqttConfig.url,
       Config.getMqttConfig.consumerId,
       new MemoryPersistence)
-      .withAutomaticReconnect(true)
       .withCleanSession(false)
 
   private def mqttSource: Source[MqttMessage, Future[Done]] = requestSource(consumerSettings, Config.getMqttConfig.subTopic)
@@ -181,12 +180,14 @@ object MqttRequestStream {
    * subscribes again: the client's automatic reconnect does not, and after a broker restart without the persisted
    * session the listener stayed connected but received nothing (platform#171). A request is acknowledged when it
    * leaves the source; one still waiting inside it when the connection is lost is delivered again by the broker.
+   * Buffer of 1: right after a reconnect the client acknowledges on arrival until the connector has switched that off,
+   * a full buffer holds the others back. Requests are processed one at a time anyway.
    */
   private[energydash] def requestSource(settings: MqttConnectionSettings, topic: String): Source[MqttMessage, Future[Done]] =
     MqttSource.atLeastOnce(
       settings.withAutomaticReconnect(false),
       MqttSubscriptions(topic, MqttQoS.AtLeastOnce),
-      bufferSize = 10
+      bufferSize = 1
     ).map { m =>
       m.ack() // not awaited: a request acknowledged but held back here would be lost with the connection
       m.message
@@ -194,6 +195,6 @@ object MqttRequestStream {
 
   private def mqttSink: Sink[MqttMessage, Future[Done]] =
     MqttSink(
-      MqttRequestStream.consumerSettings.withClientId(clientId = s"${Config.getMqttConfig.consumerId}/pong"),
+      MqttRequestStream.consumerSettings.withAutomaticReconnect(true).withClientId(clientId = s"${Config.getMqttConfig.consumerId}/pong"),
       MqttQoS.atLeastOnce)
 }
