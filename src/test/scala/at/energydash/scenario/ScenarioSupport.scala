@@ -47,7 +47,9 @@ trait ScenarioSupport extends BeforeAndAfterEach with BeforeAndAfterAll { this: 
     new ScenarioGraph(name, journal).start()
   }
 
-  def request(json: Json): Unit = mqtt.publish("eda/request", json.noSpaces)
+  /** Publishes a request with an id of its own, as the backend does: eda-xp skips an id it has seen (platform#323). */
+  def request(json: Json): Unit =
+    mqtt.publish("eda/request", json.mapObject(_.add("requestId", Json.fromString(java.util.UUID.randomUUID().toString))).noSpaces)
 
   /** The next message on `topic` (others are skipped), payload decoded (Base64+gzip for cr_msg). */
   def await(topic: String, timeout: FiniteDuration = 10.seconds): Json = {

@@ -111,6 +111,8 @@ class NeverLogSpec extends AnyWordSpec with Matchers {
     Allowed("service/FileService.scala", "protocol", "EDA process code; `[A-Za-z_-]*` by the pattern that yields it"),
     Allowed("service/FileService.scala", "version", "EDA schema version; digits and a dot by the pattern that yields it"),
     Allowed("service/SendMailServiceImpl.scala", "NoValidRecipient", "a constant text, without the recipients"),
+    Allowed("stream/MqttRequestStream.scala", "m.messageCode", "EDA message code from a closed list"),
+    Allowed("stream/MqttRequestStream.scala", "m.requestId.mkString", "random id the backend gives a request"),
     Allowed("stream/MqttRequestStream.scala", "msg.topic", "MQTT topic: tenant and process"),
   )
 

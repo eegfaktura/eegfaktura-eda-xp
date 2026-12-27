@@ -21,6 +21,7 @@ import io.circe.syntax._
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 import org.slf4j.{Logger, LoggerFactory}
 
+import scala.collection.mutable
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ExecutionContextExecutor, Future, Promise}
 
@@ -83,9 +84,28 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
       LogFields.TenantId -> request.map(_.sender),
       LogFields.ConversationId -> request.map(_.conversationId))(body)
 
-  private def commandFlow(input: String): Future[MqttMessage] = {
-    // decoded once: for the stream and for the fields of its error lines
-    val decoded = decode[EbMsMessage](input)
+  /**
+   * Drops a request the broker delivers a second time after a lost connection (platform#323): it would go to the grid
+   * operator as a new one. The backend gives every request a `requestId` of its own; one without passes. Only the last
+   * ids are kept, in memory: they outlive the source's restarts, not a restart of the service.
+   */
+  private def skipRepeated: Flow[Either[io.circe.Error, EbMsMessage], Either[io.circe.Error, EbMsMessage], NotUsed] =
+    Flow[Either[io.circe.Error, EbMsMessage]].statefulMapConcat { () =>
+      val seen = mutable.LinkedHashSet.empty[String]
+      request => request match {
+        case Right(m) if m.requestId.exists(seen.contains) =>
+          withRequest(Some(m))(logger.warn("Skip a request that was delivered twice: {}, request id {}",
+            m.messageCode, m.requestId.mkString))
+          Nil
+        case _ =>
+          request.toOption.flatMap(_.requestId).filter(_.nonEmpty).foreach(seen.add)
+          if (seen.size > MqttRequestStream.RememberedRequests) seen.remove(seen.head)
+          List(request)
+      }
+    }
+
+  // decoded once: for the stream and for the fields of its error lines
+  private def commandFlow(decoded: Either[io.circe.Error, EbMsMessage]): Future[MqttMessage] = {
     Source.single(decoded)
       .via(decodingFlow)
       .via(prepareMessageFlow)
@@ -142,6 +162,8 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
 //        println(s"MSG: $msg")
 //        msg
 //      })
+      .map(decode[EbMsMessage](_))
+      .via(skipRepeated)
       .mapAsync(1)(commandFlow)
       .map(_.withQos(MqttQoS.atLeastOnce))
       .map(msg => {
@@ -157,6 +179,9 @@ class MqttRequestStream(tenantService: ActorRef[EdaCommand],
 
 
 object MqttRequestStream {
+  // more than can be taken up without an acknowledgement: 5 per second for the up to two minutes until a lost link is noticed
+  private[energydash] val RememberedRequests = 1000
+
   def apply(tenantService: ActorRef[EdaCommand],
             messageTransformer: ActorRef[PrepareMessageActor.Command[PrepareMessageActor.PrepareMessageResult]],
             //            messageStore: ActorRef[MessageStorage.Command[MessageStorage.AddMessageResult]],
