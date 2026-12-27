@@ -13,8 +13,8 @@ import org.apache.pekko.actor.testkit.typed.scaladsl.ActorTestKit
 import org.apache.pekko.http.scaladsl.Http
 import org.apache.pekko.http.scaladsl.server.Directives._
 import org.apache.pekko.stream.Materializer
-import org.apache.pekko.stream.connectors.mqtt.scaladsl.{MqttSink, MqttSource}
-import org.apache.pekko.stream.connectors.mqtt.{MqttConnectionSettings, MqttQoS, MqttSubscriptions}
+import org.apache.pekko.stream.connectors.mqtt.scaladsl.MqttSink
+import org.apache.pekko.stream.connectors.mqtt.{MqttConnectionSettings, MqttQoS}
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
 
 import scala.concurrent.Await
@@ -62,7 +62,7 @@ final class ScenarioGraph(name: String, journal: String) {
     Tenants.awaitReady(tenants, kit)
     val stream = MqttRequestStream(tenants, prepare, conversations)
     val subscribed = stream.runCommand(
-      MqttSource.atMostOnce(settings, MqttSubscriptions(Map(Config.getMqttConfig.subTopic -> MqttQoS.AtLeastOnce)), bufferSize = 10),
+      MqttRequestStream.requestSource(settings, Config.getMqttConfig.subTopic),
       MqttSink(settings.withClientId(s"$client/pong"), MqttQoS.atLeastOnce))
     Await.result(subscribed, 10.seconds)
     this
